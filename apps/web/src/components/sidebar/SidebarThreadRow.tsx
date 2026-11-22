@@ -162,6 +162,11 @@ import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
+import {
+  SidebarChildConnector,
+  sidebarChildInsetPx,
+  type SidebarChildConnectorShape,
+} from "./SidebarChildConnector";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
@@ -675,7 +680,10 @@ type SidebarThreadRowProps = {
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
   // "outline" is a row under a thread group. Its layout holds only what differs in the group.
-  variant: "card" | "slim" | "folder" | "folder-multiline" | "outline";
+  // "child" is a running child nested under its parent: no project line and no
+  // lifecycle of its own (settle, snooze, pin, rename), since it ends with its parent.
+  variant: "card" | "slim" | "folder" | "folder-multiline" | "outline" | "child";
+  childConnector?: SidebarChildConnectorShape | undefined;
   /** Outline rows: the group names its model when members use different ones. */
   showsModelName?: boolean | undefined;
   /** Outline rows: the last row ends the group's connector line. */
@@ -836,6 +844,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     variant,
     variantAction,
   } = props;
+  const isChild = variant === "child";
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
@@ -1004,6 +1013,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         }
       : runStatus;
   const isWokeStatus = topStatus?.icon === "woke";
+  const statusDuration =
+    status === "preparing" || status === "working" ? (
+      <span aria-hidden>
+        <WorkingDuration
+          environmentId={thread.environmentId}
+          startedAt={resolveWorkingStartedAt(thread)}
+        />
+      </span>
+    ) : status === "waiting" ? (
+      <span aria-hidden>
+        <WorkingDuration
+          environmentId={thread.environmentId}
+          startedAt={thread.latestRun?.completedAt ?? null}
+        />
+      </span>
+    ) : null;
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1065,6 +1090,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     if (event.target !== event.currentTarget) return;
     if (
       event.key === "F2" &&
+      !isChild &&
       !isRenaming &&
       readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)
     ) {
@@ -1078,6 +1104,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   };
   const handleDoubleClick = (event: ReactMouseEvent) => {
     if (
+      isChild ||
       !readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope) ||
       isRenaming ||
       event.metaKey ||
@@ -1404,7 +1431,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     </SharedTooltipTrigger>
   ) : null;
   const showPin =
-    props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
+    !isChild &&
+    props.isPinned &&
+    (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
   const pinIndicator = showPin ? (
     props.pinningSupported && canOperateThread && !sortable?.isDragging ? (
       <SharedTooltipTrigger
@@ -1564,21 +1593,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             BackgroundThreadAnnouncer and the open thread's
             timeline speak status changes instead. */}
         {topStatus.label}
-        {status === "preparing" || status === "working" ? (
-          <span aria-hidden>
-            <WorkingDuration
-              environmentId={thread.environmentId}
-              startedAt={resolveWorkingStartedAt(thread)}
-            />
-          </span>
-        ) : status === "waiting" ? (
-          <span aria-hidden>
-            <WorkingDuration
-              environmentId={thread.environmentId}
-              startedAt={thread.latestRun?.completedAt ?? null}
-            />
-          </span>
-        ) : null}
+        {statusDuration}
       </span>
     )
   ) : null;
@@ -1644,6 +1659,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               props.showsModelName ? "min-w-0" : "shrink-0",
             )}
           >
+            {variant === "outline" ? null : (
+              <span className="text-xs text-secondary-label">{modelLabel}</span>
+            )}
             {providerIcon}
             {props.showsModelName ? (
               <span className="truncate text-secondary-label text-xs">{modelLabel}</span>
@@ -1720,7 +1738,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           },
           titleLine: "middle",
           // The merged line keeps whenever any of the card's lines is kept.
-          keepLines: props.layout.keepLines.length > 0 ? ["bottom"] : [],
+          // A child row always keeps its second line: that is where its model shows.
+          keepLines: isChild || props.layout.keepLines.length > 0 ? ["bottom"] : [],
           hasContent: (token) => nodeFor(token) !== null,
         }
       : {
@@ -1772,8 +1791,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   if (variant !== "card") {
     const outline = variant === "outline";
-    const multiline = variant === "folder-multiline" || outline;
+    // A child row is a two-line folder row: no favicon, its status in the time slot.
+    const multiline = variant === "folder-multiline" || outline || isChild;
     const inFolder = variant === "folder" || multiline;
+    const childConnector = isChild ? props.childConnector : undefined;
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
@@ -1798,12 +1819,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className={cn(
           "list-none",
           !outline && skipOffscreenClassName,
+          childConnector && "relative",
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
           (props.dragInGroup ?? outline) && "ps-5",
           outline && "relative",
         )}
+        style={
+          childConnector
+            ? { paddingInlineStart: sidebarChildInsetPx(childConnector.depth) }
+            : undefined
+        }
       >
         {outline && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
@@ -1824,6 +1851,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             <span className="absolute start-0 top-0 h-[calc(--spacing(4.5)+1px)] w-full rounded-es border-s border-b border-current" />
           </span>
         ) : null}
+        {childConnector ? <SidebarChildConnector {...childConnector} /> : null}
         <ThreadHoverCardTrigger
           card={detailsTooltip}
           disabled={isRenaming || snoozeMenuOpen || sortable?.isDragging || props.preview}
@@ -1839,9 +1867,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               data-testid={
                 outline
                   ? "sidebar-row-outline"
-                  : inFolder
-                    ? "sidebar-row-folder"
-                    : "sidebar-row-slim"
+                  : isChild
+                    ? "sidebar-row-child"
+                    : inFolder
+                      ? "sidebar-row-folder"
+                      : "sidebar-row-slim"
               }
               aria-busy={isRegeneratingTitle || undefined}
               className={cn(
@@ -1851,7 +1881,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                outline ? "ps-3" : inFolder && !isChild && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -1970,6 +2000,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     >
                       <TopStatusIcon icon={topStatus.icon} className="size-3" />
                       {outline ? null : topStatus.label}
+                      {isChild ? statusDuration : null}
                     </span>
                   ) : outline ? null : (
                     <span className="text-xs">
@@ -1983,7 +2014,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     </span>
                   )}
                 </span>
-                {variantAction === "unsnooze" ? (
+                {isChild ? null : variantAction === "unsnooze" ? (
                   !props.snoozeSupported ? null : (
                     <button
                       type="button"
