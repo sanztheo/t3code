@@ -625,7 +625,7 @@ const TOP_STATUS_ICONS = {
   woke: AlarmClockIcon,
 } as const;
 
-function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
+export function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
   const Icon = TOP_STATUS_ICONS[props.icon];
   return <Icon aria-hidden className={cn("shrink-0", props.className)} />;
 }
@@ -639,6 +639,8 @@ type SidebarThreadRowProps = {
   variant: "card" | "slim" | "folder" | "folder-multiline" | "child";
   childConnector?: SidebarChildConnectorShape | undefined;
   layout: SidebarRowLayout;
+  // The chevron that folds this row's running children, when it has any.
+  childToggle?: ReactNode;
   navigationParent?: string | undefined;
   variantAction: SidebarSweepAction;
   settlementSupported: boolean;
@@ -1732,6 +1734,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <li
         data-thread-item={threadKey}
         {...sortableRootProps}
+        // Adds the connector gutter without dropping dnd-kit's transform.
+        {...(childConnector
+          ? {
+              style: {
+                ...sortableRootProps.style,
+                paddingInlineStart: sidebarChildInsetPx(
+                  childConnector.depth,
+                  childConnector.offsetPx,
+                ),
+              },
+            }
+          : {})}
         {...(fileDropHandlers ?? {})}
         className={cn(
           "list-none [content-visibility:auto] [contain-intrinsic-size:auto_--spacing(9)]",
@@ -1739,11 +1753,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           childConnector && "relative",
           sortable?.isDragging && "relative z-20",
         )}
-        style={
-          childConnector
-            ? { paddingInlineStart: sidebarChildInsetPx(childConnector.depth) }
-            : undefined
-        }
       >
         {childConnector ? <SidebarChildConnector {...childConnector} /> : null}
         <ThreadHoverCardTrigger
@@ -1782,6 +1791,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         >
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
+            {props.childToggle}
             {inFolder ? null : (
               <span
                 className={cn(
@@ -2008,6 +2018,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {/* Clipped, so a crowded line cannot push the status slot and its hover controls out of
                 the card. */}
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+              {props.childToggle}
               {draftIndicator}
               {renderLine("top", topTokens.slice(0, leadingTopTokens))}
               {/* Left of the status slot, the pin would slide when hover swaps the
