@@ -1654,15 +1654,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return issueBadge;
       case "agents":
         return (
+          // A long model name truncates within half the line, so the other items stay readable.
+          // Outline rows name the model after the icon, and only when the group needs it.
           <span
             aria-hidden
             className={cn(
               "pointer-events-none inline-flex items-center gap-1",
-              props.showsModelName ? "min-w-0" : "shrink-0",
+              variant === "outline"
+                ? props.showsModelName
+                  ? "min-w-0"
+                  : "shrink-0"
+                : "min-w-0 max-w-1/2",
             )}
           >
             {variant === "outline" ? null : (
-              <span className="text-xs text-secondary-label">{modelLabel}</span>
+              <span className="min-w-0 truncate text-xs text-secondary-label">{modelLabel}</span>
             )}
             {providerIcon}
             {props.showsModelName ? (
