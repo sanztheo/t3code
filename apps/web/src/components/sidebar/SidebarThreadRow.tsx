@@ -1631,9 +1631,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return issueBadge;
       case "agents":
         return (
-          <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">
+          // A long model name truncates within half the line, so the other items stay readable.
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none inline-flex items-center gap-1",
+              variant === "outline" ? "shrink-0" : "min-w-0 max-w-1/2",
+            )}
+          >
             {variant === "outline" ? null : (
-              <span className="text-xs text-secondary-label">{modelLabel}</span>
+              <span className="min-w-0 truncate text-xs text-secondary-label">{modelLabel}</span>
             )}
             {providerIcon}
           </span>
