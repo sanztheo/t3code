@@ -292,6 +292,8 @@ import {
   useDraftTerminalLabels,
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
+import type { SidebarChildNode } from "./sidebar/sidebarChildTree";
+import { childThreadMenuItems, useSidebarChildRows } from "./sidebar/useSidebarChildRows";
 import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
@@ -1184,6 +1186,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeThreadRef === null
       ? null
       : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
+  const childRows = useSidebarChildRows({ threads, delegatedUnderParent, routeThreadKey });
+  const activeRowKey = childRows.activeRowKey(routeRowThreadKey, routeThreadKey);
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
@@ -3134,10 +3138,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           await handleMultiSelectContextMenu(position, source);
           return;
         }
+        const childThread = childRows.childThread(threadKey);
         // Search results also reach threads in collapsed shelves, which are not rendered rows.
         const thread =
           threadByKeyRef.current.get(threadKey) ??
-          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
+          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey) ??
+          childThread;
         if (!thread) return;
         const threadWorkspacePath =
           thread.worktreePath ??
@@ -3155,49 +3161,44 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
+        const menuItems = buildSidebarThreadMenuItems({
+          canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
+          canTriage: threadTriagePermitted(threadRef.environmentId),
+          ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)
+            ? { grouped: !!thread.group }
+            : {}),
+          branch: thread.branch ?? null,
+          isPinned,
+          isSettled,
+          isSnoozed,
+          canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
+          isRegeneratingTitle,
+          isRunning: !threadRuntimeCanArchive(thread.runtime),
+          hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
+          canShareWithGuest: appAtomRegistry.get(canShareWithGuestAtom(threadRef.environmentId)),
+          canMoveWorkspace: canMoveThreadWorkspace(thread),
+          canContinueElsewhere:
+            threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
+          canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+          canRename: !fromSearch,
+          // With Labs off, an open window still offers its way back.
+          canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
+          isPoppedOut: wasPoppedOut,
+          ...(threadKey === routeThreadKey
+            ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
+            : {}),
+          supports: {
+            settlement: configLoaded,
+            snooze: configLoaded,
+            pinning: configLoaded,
+            titleRegeneration: configLoaded,
+          },
+          snoozePresets,
+          confirmsDelete: confirmThreadDelete,
+        });
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
-            buildSidebarThreadMenuItems({
-              canOperate: readEnvironmentScope(
-                threadRef.environmentId,
-                AuthOrchestrationOperateScope,
-              ),
-              canTriage: threadTriagePermitted(threadRef.environmentId),
-              ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)
-                ? { grouped: !!thread.group }
-                : {}),
-              branch: thread.branch ?? null,
-              isPinned,
-              isSettled,
-              isSnoozed,
-              canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
-              isRegeneratingTitle,
-              isRunning: !threadRuntimeCanArchive(thread.runtime),
-              hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
-              canShareWithGuest: appAtomRegistry.get(
-                canShareWithGuestAtom(threadRef.environmentId),
-              ),
-              canMoveWorkspace: canMoveThreadWorkspace(thread),
-              canContinueElsewhere:
-                threadCanStartHandoff(thread.handoff) &&
-                readCanMoveThreads(threadRef.environmentId),
-              canTurnIntoProject: canTurnThreadIntoProject(threadRef),
-              canRename: !fromSearch,
-              // With Labs off, an open window still offers its way back.
-              canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
-              isPoppedOut: wasPoppedOut,
-              ...(threadKey === routeThreadKey
-                ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
-                : {}),
-              supports: {
-                settlement: configLoaded,
-                snooze: configLoaded,
-                pinning: configLoaded,
-                titleRegeneration: configLoaded,
-              },
-              snoozePresets,
-              confirmsDelete: confirmThreadDelete,
-            }),
+            childThread === undefined ? menuItems : childThreadMenuItems(menuItems),
             position,
             source,
           ),
@@ -3725,13 +3726,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       section: SidebarSection,
                       // The tree row of the project folder this row sits in.
                       folderRow?: string,
+                      // Set for a running child drawn under its listed parent.
+                      child?: { readonly node: SidebarChildNode; readonly parentKey: string },
                     ) => {
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
                       );
                       const isCard =
                         section === "active" || section === "pinned" || section === "working";
-                      const outline = outlines.get(threadKey);
+                      // A child row draws under its parent, not in its own group.
+                      const outline = child ? undefined : outlines.get(threadKey);
                       const rowVariant = outline
                         ? "outline"
                         : folderRow
@@ -3747,12 +3751,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           sortableId={threadKey}
                           contextDrag={isContextDrag}
                           sortableDisabled={
+                            child !== undefined ||
                             renamingThreadKey === threadKey ||
                             !draggableThreadKeys.has(threadKey) ||
                             optimisticDrop !== null
                           }
                           thread={thread}
-                          variant={rowVariant}
+                          variant={child ? "child" : rowVariant}
                           lastInGroup={
                             outline?.collapsed === true || outline?.members.at(-1) === thread
                           }
@@ -3766,7 +3771,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           activeGroup={outline?.active}
                           layout={rowLayout}
                           section={section}
+                          childConnector={
+                            child && {
+                              depth: child.node.depth,
+                              isLast: child.node.isLast,
+                              lineContinues: child.node.lineContinues,
+                              offsetPx: childRows.connectorOffsetPx(folderRow !== undefined),
+                            }
+                          }
+                          childToggle={child ? undefined : childRows.toggleFor(threadKey)}
                           navigationParent={
+                            child?.parentKey ??
                             outline?.id ??
                             folderRow ??
                             (section === "working" || section === "snoozed" || section === "settled"
@@ -3869,6 +3884,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onDraftContextMenu={handleDraftContextMenu}
                       />,
                     ];
+                    // A listed row, then its running children, which share its section and folder.
+                    const pushThreadRow = (
+                      thread: EnvironmentThreadShell,
+                      section: SidebarSection,
+                      folderRow?: string,
+                    ) => {
+                      items.push(renderThreadRow(thread, section, folderRow));
+                      const parentKey = threadShellKey(thread);
+                      for (const node of childRows.shownChildrenOf(parentKey)) {
+                        items.push(
+                          renderThreadRow(node.thread, section, folderRow, { node, parentKey }),
+                        );
+                      }
+                    };
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
@@ -3957,8 +3986,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (item.kind === "thread") {
                         // Folders draw active rows in their own place below.
                         if (projectFolders !== null && item.section === "active") continue;
-                        if (!item.hidden)
-                          items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
+                        if (!item.hidden) pushThreadRow(threadByKey.get(item.key)!, item.section);
                         continue;
                       }
                       if (projectFolders !== null && item.marker === "active-placeholder") {
@@ -3977,7 +4005,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           for (const thread of folder.threads) {
-                            items.push(renderThreadRow(thread, "active", folderRow));
+                            pushThreadRow(thread, "active", folderRow);
                           }
                           if (showMore || folder.canShowLess) {
                             items.push(
