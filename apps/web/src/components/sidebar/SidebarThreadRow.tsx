@@ -901,6 +901,8 @@ type SidebarThreadRowProps = {
   /** Outline rows: the group's color, drawn behind the row. */
   groupTint?: ProjectIconColor | undefined;
   layout: SidebarRowLayout;
+  // The chevron that folds this row's running children, when it has any.
+  childToggle?: ReactNode;
   navigationParent?: string | undefined;
   /** Read by the list motion, which fades a row that moves into or out of Working. */
   section?: SidebarSection | undefined;
@@ -1945,6 +1947,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         data-thread-item={threadKey}
         data-sidebar-section={props.section}
         {...sortableRootProps}
+        // Adds the connector gutter without dropping dnd-kit's transform.
+        {...(childConnector
+          ? {
+              style: {
+                ...sortableRootProps.style,
+                paddingInlineStart: sidebarChildInsetPx(
+                  childConnector.depth,
+                  childConnector.offsetPx,
+                ),
+              },
+            }
+          : {})}
         {...(fileDropHandlers ?? {})}
         className={cn(
           "list-none",
@@ -1965,11 +1979,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               projectIconTintClassName(props.groupTint),
             ),
         )}
-        style={
-          childConnector
-            ? { paddingInlineStart: sidebarChildInsetPx(childConnector.depth) }
-            : undefined
-        }
       >
         {outline && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
@@ -2033,6 +2042,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         >
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
+            {props.childToggle}
             {inFolder || !shows("projectIcon") ? null : (
               <span
                 className={cn(
@@ -2282,6 +2292,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 LINE_BADGE_ROOM_CLASS_NAME,
               )}
             >
+              {props.childToggle}
               {draftIndicator}
               {renderLine("top", topTokens.slice(0, leadingTopTokens))}
               {/* Left of the status slot, the pin would slide when hover swaps the
