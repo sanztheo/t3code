@@ -316,7 +316,21 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           context:
             visible.context && props.usage.contextWindow ? (
-              <ThreadDetailsContext usage={props.usage.contextWindow} />
+              <ThreadDetailsContext
+                usage={props.usage.contextWindow}
+                // Only Claude reports a breakdown; a draft has no session to ask.
+                {...(!props.draftId &&
+                props.usage.providers.find(
+                  (provider) => provider.instanceId === props.usage.providerInstanceId,
+                )?.driver === "claudeAgent"
+                  ? {
+                      breakdownTarget: {
+                        environmentId: props.environmentId,
+                        threadId: props.threadId,
+                      },
+                    }
+                  : {})}
+              />
             ) : null,
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
