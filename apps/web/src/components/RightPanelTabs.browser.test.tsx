@@ -7,7 +7,9 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
-import { act, render } from "../../test/render";
+import { act, render, stubGlobal } from "../../test/render";
+import { BackgroundThreadContext } from "./chat/backgroundThread";
+import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 
@@ -36,8 +38,8 @@ const BROWSER_SURFACE: RightPanelSurface = {
 const DIFF_SURFACE: RightPanelSurface = { id: "diff", kind: "diff" };
 
 function panel(
-  activeSurface: RightPanelSurface,
-  surfaces: RightPanelSurface[] = [BROWSER_SURFACE, DIFF_SURFACE],
+  activeSurface: RightPanelSurface | null,
+  overrides: Partial<RightPanelTabsProps> = {},
 ) {
   const noop = () => {};
   const props: RightPanelTabsProps = {
@@ -51,9 +53,9 @@ function panel(
       isWeb: true,
       isDesktop: false,
     }),
-    surfaces,
+    surfaces: [BROWSER_SURFACE, DIFF_SURFACE],
     environmentId: EnvironmentId.make("environment-local"),
-    activeSurfaceId: activeSurface.id,
+    activeSurfaceId: activeSurface?.id ?? null,
     pendingSurfaceIds: new Set(),
     previewSessions: {},
     desktopByTabId: {},
@@ -91,7 +93,7 @@ function panel(
       </div>
     ),
   };
-  return <RightPanelTabs {...props} />;
+  return <RightPanelTabs {...props} {...overrides} />;
 }
 
 // Chromium focuses on an uncancelled mousedown and runs history back/forward on an
@@ -249,7 +251,7 @@ describe("side chat tab", () => {
       kind: "thread",
       threadId: ThreadId.make("side-chat-1"),
     };
-    await using screen = await render(panel(sideChat, [sideChat, DIFF_SURFACE]));
+    await using screen = await render(panel(sideChat, { surfaces: [sideChat, DIFF_SURFACE] }));
     await screen.getByText(SIDE_CHAT_TITLE, { exact: true }).hover();
     await vi.waitFor(() => {
       expect(page.getByText(SIDE_CHAT_TITLE, { exact: true }).all()).toHaveLength(2);
@@ -258,5 +260,22 @@ describe("side chat tab", () => {
     await expect.element(tooltipTitle).toBeVisible();
     expect(tooltipTitle.element().closest("button")).toBeNull();
     expect(tooltipTitle.element().getAttribute("dir")).toBe("rtl");
+  });
+});
+
+describe("empty right panel launcher", () => {
+  it("leaves its letter shortcuts to the active chat when its own chat is in the background", async () => {
+    const onAddTerminal = vi.fn();
+    {
+      await using _screen = await render(
+        <BackgroundThreadContext value>{panel(null, { onAddTerminal })}</BackgroundThreadContext>,
+      );
+      await userEvent.keyboard("t");
+      expect(onAddTerminal).not.toHaveBeenCalled();
+      expect(document.querySelector("[data-surface-launcher-keys]")).toBeNull();
+    }
+    await using _screen = await render(panel(null, { onAddTerminal }));
+    await userEvent.keyboard("t");
+    expect(onAddTerminal).toHaveBeenCalledOnce();
   });
 });
