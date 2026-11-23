@@ -15,15 +15,18 @@ import type { ComposerHandleRef } from "../../composerHandleContext";
 export function usePasteToFocusComposer(
   activeThreadId: ThreadId | null,
   composerRef: ComposerHandleRef,
+  /** The chat's root, until it mounts the document. */
+  chatRoot: HTMLElement | null,
 ) {
   const pasteAsTextShortcutUntilRef = useRef(0);
   const view = useOwnerWindow();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches window keydown and paste capture listeners that route stray pastes into the composer
   useEffect(() => {
     if (!activeThreadId) return;
+    const root = chatRoot ?? view.document;
     const keyHandler = (event: KeyboardEvent) => {
       if (
-        shouldRedirectInputToComposer(event) &&
+        shouldRedirectInputToComposer(event, root) &&
         isPasteAsTextShortcut(event, isMacPlatform(navigator.platform))
       ) {
         pasteAsTextShortcutUntilRef.current = Date.now() + 1_000;
@@ -33,7 +36,7 @@ export function usePasteToFocusComposer(
       if (isCommandPaletteOpen(view) || isInSideChatPane(event.target)) return;
       if (getTerminalFocusOwner(view.document) !== null) return;
       if (composerRef.current?.isModelPickerOpen()) return;
-      const text = pasteTextToFocusComposer(event);
+      const text = pasteTextToFocusComposer(event, root);
       const clipboardData = event.clipboardData;
       if (text === null || clipboardData === null) return;
       const bypassAutoAttachment = Date.now() <= pasteAsTextShortcutUntilRef.current;
@@ -49,5 +52,5 @@ export function usePasteToFocusComposer(
       view.removeEventListener("keydown", keyHandler, true);
       view.removeEventListener("paste", handler, true);
     };
-  }, [activeThreadId, composerRef, view]);
+  }, [activeThreadId, chatRoot, composerRef, view]);
 }
