@@ -34,7 +34,11 @@ import {
   useRightPanelStore,
   withPullRequestUrlHost,
 } from "../../rightPanelStore";
-import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import {
+  requestWorkspaceContentFocus,
+  requestWorkspaceFocus,
+  threadDetailsFocusKey,
+} from "../../lib/workspaceFocus";
 import { setActivePreviewTab } from "../../previewStateStore";
 import { isBrowserSettingsReadError } from "../../browser/openFileInPreview";
 import { addBrowserSurface } from "../preview/addBrowserSurface";
@@ -302,7 +306,11 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
         activeThreadRef,
         "inline",
       );
-      if (!open) requestWorkspaceFocus({ area: "details" }, view.document);
+      if (!open)
+        requestWorkspaceFocus(
+          { area: "details", focusKey: threadDetailsFocusKey(activeThreadRef) },
+          view.document,
+        );
       else if (view.document.activeElement?.closest('[data-workspace-area="details"]'))
         requestWorkspaceContentFocus(view.document);
     }
