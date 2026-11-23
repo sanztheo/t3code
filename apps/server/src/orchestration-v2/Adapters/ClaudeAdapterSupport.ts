@@ -5,6 +5,7 @@ import type {
   Options as ClaudeQueryOptions,
   PermissionMode,
   Query as ClaudeQuery,
+  SDKControlGetContextUsageResponse,
   SDKMessage,
   SDKUserMessage,
   Settings as ClaudeSdkSettings,
@@ -217,6 +218,11 @@ export interface ClaudeAgentSdkQuerySession {
   readonly failedStdio?: () => ReadonlyArray<string>;
   readonly mcpServerStatus: Effect.Effect<
     ReadonlyArray<ClaudeMcpServerStatus>,
+    ClaudeAgentSdkQueryRunnerError
+  >;
+  /** Optional so test fakes that never ask can leave it out. */
+  readonly getContextUsage?: Effect.Effect<
+    SDKControlGetContextUsageResponse,
     ClaudeAgentSdkQueryRunnerError
   >;
   readonly readMcpResource: (input: {
