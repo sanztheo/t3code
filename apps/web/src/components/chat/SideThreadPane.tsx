@@ -35,17 +35,12 @@ import {
   type ThreadSurface,
   useRightPanelStore,
 } from "../../rightPanelStore";
-import { useQuietThreadProjection, useQuietThreadShell } from "../../state/entities";
+import { useQuietThreadProjection } from "../../state/entities";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentScope } from "../../state/session";
-import { useEnvironmentShellStatus } from "../../state/shell";
-import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
-import {
-  isThreadRouteSnapshotAuthoritative,
-  resolveThreadRouteRenderState,
-} from "../../threadRoutes";
-import { useOpenThreadFamily, useThreadLoadFailure } from "../ThreadRouteView";
+import { threadEnvironment } from "../../state/threads";
+import { useShownThreadRenderState } from "../ThreadRouteView";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadPopout } from "../../threadPopoutStore";
 import { textDirection } from "../../textDirection";
@@ -171,28 +166,7 @@ export default function SideThreadPane(props: {
       });
     };
   }, [parentRef, poppedOut, threadId]);
-  const shell = useQuietThreadShell(threadRef);
-  const bootstrapComplete = isThreadRouteSnapshotAuthoritative(
-    useEnvironmentShellStatus(parentRef.environmentId),
-  );
-  // The shell can leave an idle subagent out, so its own detail says whether it still exists.
-  const unlistedDetail = useEnvironmentThread(
-    shell === null ? parentRef.environmentId : null,
-    shell === null ? threadId : null,
-  );
-  useOpenThreadFamily(threadRef, bootstrapComplete && shell === null);
-  const renderState = resolveThreadRouteRenderState({
-    bootstrapComplete,
-    serverThreadExists: shell !== null,
-    serverThreadDeleted: shell?.deletedAt != null,
-    unlistedThreadDetail: unlistedDetail,
-    draftThreadExists: false,
-  });
-  const loadFailure = useThreadLoadFailure(
-    shell === null ? threadRef : null,
-    renderState,
-    unlistedDetail.error,
-  );
+  const { shell, renderState, loadFailure } = useShownThreadRenderState(threadRef);
   const projection = useQuietThreadProjection(threadRef)?.projection;
   const providers = useAtomValue(providersIgnoringCheckedAtAtom(parentRef.environmentId));
   const thread = shell ?? projection?.thread ?? null;
