@@ -26,7 +26,7 @@ export function useDictationSubmissionShortcut(input: {
         target !== view.document.body &&
         target !== view.document.documentElement &&
         // Focus parked on the chat itself, such as the timeline, belongs to the composer.
-        !shouldRedirectInputToComposer(event)
+        !shouldRedirectInputToComposer(event, target.ownerDocument)
       )
         return;
       latest.current.onKeyDown(event);
