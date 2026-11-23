@@ -2,6 +2,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useEffect } from "react";
 
 import { restoreFocusOnThreadEnter } from "../../lib/terminalFocus";
+import { SPLIT_GROUP_PANE_ATTRIBUTE } from "../splitView/splitDrag";
 
 /** Restores thread focus, landing the caret a frame after composer entry. */
 export function useFocusComposerOnThreadOpen(
@@ -22,6 +23,9 @@ export function useFocusComposerOnThreadOpen(
           // Keep focus on a sidebar rename input or the draft project picker trigger.
           const active = document.activeElement;
           if (active?.matches("[data-sidebar-row] input, [data-draft-project-trigger]")) return;
+          // Pressing inside a split pane makes it active, and the press already put the focus
+          // (a field, the caret in the draft) where the user wants it.
+          if (root.closest(`[${SPLIT_GROUP_PANE_ATTRIBUTE}]`)?.contains(active)) return;
           focusComposer();
         });
       },
