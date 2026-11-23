@@ -256,7 +256,6 @@ import {
   usePreviewMiniPlayerStore,
 } from "../previewMiniPlayerStore";
 import { threadPullRequestPanelTarget } from "./pullRequest/pullRequestDetail.logic";
-import { LinkPullRequestDialogHost } from "./pullRequest/LinkPullRequestDialog";
 import { GuestPendingMessages } from "./chat/GuestShareControls";
 import {
   ThreadHandoffFollower,
@@ -5024,8 +5023,6 @@ export default function ChatView(props: ChatViewProps) {
           filesHead={filesHead}
         />
       )}
-      {/* One dialog for the palette command: the active split pane's, not one per pane. */}
-      {embedded || backgroundThread ? null : <LinkPullRequestDialogHost />}
       {embedded || backgroundThread || poppedOut ? null : (
         <ThreadHandoffFollower shell={activeThreadShell} />
       )}
