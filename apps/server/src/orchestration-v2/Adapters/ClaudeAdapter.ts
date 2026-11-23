@@ -62,6 +62,7 @@ import {
   type ClaudeLedgerUsage,
   type ClaudeModelLedger,
 } from "../../provider/ClaudeTurnTokenUsage.ts";
+import { readClaudeContextBreakdown } from "../../provider/ClaudeContextBreakdown.ts";
 import {
   mcpElicitationOffersSessionApproval,
   toMcpElicitationResponse,
@@ -2512,6 +2513,11 @@ export const makeClaudeQueryRunner = (
             );
           },
           catch: (cause) => queryRunnerError(cause, "mcpServerStatus"),
+        }),
+        // Summary answers from the last usage and local estimates, so the UI can follow it live.
+        getContextUsage: Effect.tryPromise({
+          try: () => queryRuntime.getContextUsage({ detail: "summary" }),
+          catch: (cause) => queryRunnerError(cause, "getContextUsage"),
         }),
         readMcpResource: ({ server, uri }) =>
           Effect.tryPromise({
@@ -19026,6 +19032,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 );
             }),
           },
+          readContextBreakdown: Effect.fn("ClaudeAdapter.readContextBreakdown")(function* ({
+            providerThread,
+          }) {
+            const liveQuery = yield* liveQueryForThread(providerThread);
+            return yield* readClaudeContextBreakdown(liveQuery.query, CLAUDE_PROVIDER);
+          }),
           applyModelSelection: Effect.fn("ClaudeAdapter.applyModelSelection")(function* ({
             providerThread,
             modelSelection,
