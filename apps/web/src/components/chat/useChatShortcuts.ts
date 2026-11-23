@@ -106,6 +106,8 @@ interface ChatShortcutsInput {
    */
   readonly embedded?: boolean;
   readonly composerElement?: HTMLElement | null;
+  /** The chat's root; type-to-focus skips it only while its own column is maximized away. */
+  readonly chatRoot?: HTMLElement | null;
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly scriptKeybindings: ResolvedKeybindingsConfig;
   readonly getShortcutContext: (target: EventTarget | null) => ShortcutMatchContext & {
@@ -155,7 +157,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       return cachedShortcutContext;
     };
 
-    if (!inSideChatPane && shouldTypeToFocusComposer(event)) {
+    if (!inSideChatPane && shouldTypeToFocusComposer(event, input.chatRoot ?? document)) {
       const shortcutContext = getShortcutContext();
       if (
         !shortcutContext.terminalFocus &&
