@@ -14,6 +14,7 @@ import {
   endThreadContextDrag,
   moveThreadContextDrag as moveThreadContextDragGhost,
 } from "./chat/threadContextDrag";
+import { dropSplitDrag, endSplitDrag, moveSplitDrag } from "./splitView/splitDrag";
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
@@ -2201,7 +2202,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const scroll = dragScrollRef.current;
     dragScrollRef.current = null;
     endThreadContextDrag();
-    showMoveTarget(null);
+    showFolderMoveTarget(null);
+    endSplitDrag();
     if (started) {
       listMotionRef.current?.release(scroll && !scroll.outside ? scroll.labelHeight : 0);
       setDragState(null);
@@ -2396,6 +2398,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         });
         return true;
       }
+      endSplitDrag();
       if (folderMove === null) {
         endThreadContextDrag();
         return false;
@@ -2407,10 +2410,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       return true;
     }
     restoreDragScroll();
-    moveThreadContextDragGhost(point, {
-      title: contextDragTitle(),
-      count: contextDragThreads().length,
-    });
+    const threads = contextDragThreads();
+    const dragKey = contextDragKeyRef.current ?? "";
+    const threadRef = parseScopedThreadKey(dragKey);
+    const title =
+      groupDragThreads(dragKey)[0]?.group?.name ||
+      (threadRef && readThreadShell(threadRef)?.title.trim()) ||
+      gt`Thread`;
+    moveThreadContextDragGhost(point, { title, count: threads.length });
+    moveSplitDrag(point, threads);
     return true;
   };
   const dropThreadContextDrag = (point: { x: number; y: number }) => {
@@ -2435,7 +2443,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
     if (!pointerOutsideThreadList(point)) return false;
     restoreDragScroll();
-    dropThreadContext(point, contextDragThreads());
+    const threads = contextDragThreads();
+    // Over the composer the thread becomes context; over the rest of a chat it splits the pane.
+    if (!dropThreadContext(point, threads)) {
+      const splitThread = dropSplitDrag(point, threads);
+      if (splitThread !== null) void navigateToThread(splitThread);
+    }
     return true;
   };
   // useSensor memoizes options identity; fresh options rebuild DndContext and every sortable row.
