@@ -108,7 +108,8 @@ function isKeyClaimedInPath(event: KeyboardEvent): boolean {
     );
 }
 
-export function shouldRedirectInputToComposer(event: Event): boolean {
+/** `chatRoot` is the receiving chat's root: another chat maximizing its panel leaves it alone. */
+export function shouldRedirectInputToComposer(event: Event, chatRoot: ParentNode): boolean {
   if (event.defaultPrevented) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_EDITABLE_SELECTOR)) return false;
   // Never persist or send secret-request typing through the composer.
@@ -116,15 +117,15 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR)) return false;
   const doc = eventDocument(event);
   if (doc.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)) return false;
-  if (doc.querySelector('[data-chat-column-maximized-away="true"]')) return false;
+  if (chatRoot.querySelector('[data-chat-column-maximized-away="true"]')) return false;
   return true;
 }
 
-export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
+export function shouldTypeToFocusComposer(event: KeyboardEvent, chatRoot: ParentNode): boolean {
   if (event.isComposing || event.keyCode === 229) return false;
   if (event.metaKey || event.ctrlKey || event.altKey) return false;
   if (event.key.length !== 1) return false;
-  if (!shouldRedirectInputToComposer(event)) return false;
+  if (!shouldRedirectInputToComposer(event, chatRoot)) return false;
   if (isSurfaceLauncherKey(event)) return false;
   if (isPendingUserInputOptionKey(event)) return false;
   if (isKeyClaimedInPath(event)) return false;
@@ -132,10 +133,10 @@ export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
   return true;
 }
 
-export function shouldPasteToFocusComposer(event: ClipboardEvent): boolean {
+export function shouldPasteToFocusComposer(event: ClipboardEvent, chatRoot: ParentNode): boolean {
   const clipboardData = event.clipboardData;
   if (!clipboardData) return false;
-  if (!shouldRedirectInputToComposer(event)) return false;
+  if (!shouldRedirectInputToComposer(event, chatRoot)) return false;
   if (clipboardData.getData("text/plain").length > 0) return true;
   const { files, folders, unreadyImages } = splitTransferredFiles(clipboardData);
   return files.length > 0 || folders.length > 0 || unreadyImages > 0;
