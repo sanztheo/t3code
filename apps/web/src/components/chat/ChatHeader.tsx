@@ -67,6 +67,8 @@ interface ChatHeaderProps {
   originDescription: string | null;
   onOpenOrigin: () => void;
   rightPanelOpen: boolean;
+  /** A split pane's close button sits after the panel toggles. */
+  reservePaneCloseControl?: boolean | undefined;
   /** Omitted where the project is a plain label: a thread pop-out starts no threads. */
   onNewThreadInProject?: (() => void) | undefined;
   onOpenProjectSettings?: (() => void) | undefined;
@@ -94,6 +96,7 @@ export const ChatHeader = memo(function ChatHeader({
   originDescription,
   onOpenOrigin,
   rightPanelOpen,
+  reservePaneCloseControl = false,
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
@@ -299,7 +302,7 @@ export const ChatHeader = memo(function ChatHeader({
       ref={breadcrumbContainerRef}
       className={cn(
         "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
-        rightPanelOpen ? "pr-10" : "pr-24",
+        rightPanelOpen ? "pr-10" : reservePaneCloseControl ? "pr-32" : "pr-24",
       )}
       onContextMenu={handleHeaderContextMenu}
     >
