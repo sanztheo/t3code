@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
+import appCss from "~/index.css?inline";
 import { createWorkspaceFocusController } from "./workspaceFocus";
 
 function setup() {
@@ -160,5 +162,87 @@ describe("workspace area focus", () => {
     fixture.controller.request({ area: "pull-requests" });
     const list = fixture.area("pull-requests", 1);
     await vi.waitFor(() => expect(document.activeElement).toBe(list.button));
+  });
+
+  it("focuses the requested split pane's area when several share its name", async () => {
+    using fixture = setup();
+    fixture.area("details", 3).element.dataset.workspaceFocusKey = "details:environment:A";
+    const requested = fixture.area("details", 3);
+    requested.element.dataset.workspaceFocusKey = "details:environment:B";
+    fixture.controller.request({ area: "details", focusKey: "details:environment:B" });
+    await vi.waitFor(() => expect(document.activeElement).toBe(requested.button));
+  });
+
+  it("keeps focus on a control that React remounted elsewhere", async () => {
+    using fixture = setup();
+    fixture.area("composer", 2);
+    const header = fixture.append("<header></header>");
+    const toggle = document.createElement("button");
+    toggle.setAttribute("aria-label", "Toggle right panel");
+    header.append(toggle);
+    toggle.focus();
+    const moved = toggle.cloneNode() as HTMLButtonElement;
+    toggle.remove();
+    header.append(moved);
+    await vi.waitFor(() => expect(document.activeElement).toBe(moved));
+  });
+
+  it("keeps moving while a hover popup without focus is open", () => {
+    using fixture = setup();
+    const composer = fixture.area("composer", 2);
+    const terminal = fixture.area("terminal", 4);
+    fixture.append('<div data-slot="popover-popup">New split terminal</div>');
+    composer.button.focus();
+    expect(fixture.controller.move(1)).toBe(true);
+    expect(document.activeElement).toBe(terminal.button);
+  });
+
+  it("rings an area reached with F6, but not a clicked one after a bare key press", async () => {
+    using fixture = setup();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    using _style = { [Symbol.dispose]: () => style.remove() };
+    const sidebar = fixture.area("sidebar", 0);
+    const home = fixture.append(
+      '<main data-workspace-area="home" data-workspace-order="1" tabindex="-1" style="height: 200px"></main>',
+    );
+    const outline = () => getComputedStyle(home).outlineStyle;
+
+    await userEvent.click(home);
+    expect(document.activeElement).toBe(home);
+    expect(outline()).toBe("none");
+    // A window switch can deliver a lone modifier key without moving focus.
+    await userEvent.keyboard("{Shift}");
+    expect(outline(), "a clicked area shows the focus ring after a bare key press").toBe("none");
+    // Window activation refocuses the element that had focus, with nothing focused in between.
+    home.blur();
+    home.focus();
+    expect(outline(), "a clicked area rings when the window regains focus").toBe("none");
+
+    await userEvent.keyboard("{F6}");
+    fixture.controller.move(-1);
+    expect(document.activeElement).toBe(sidebar.button);
+    await userEvent.keyboard("{F6}");
+    fixture.controller.move(1);
+    expect(document.activeElement).toBe(home);
+    expect(outline()).toBe("solid");
+
+    // A dialog opened from the keyboard returns focus to the area when it closes.
+    await userEvent.keyboard("{Enter}");
+    sidebar.button.focus();
+    await userEvent.keyboard("{Escape}");
+    home.focus();
+    expect(outline(), "an area loses its ring when keyboard focus returns to it").toBe("solid");
+
+    await userEvent.click(home);
+    expect(outline(), "clicking the ringed area removes its ring").toBe("none");
+
+    // With no other area visible, F6 lands on the area that already has focus.
+    sidebar.element.hidden = true;
+    await userEvent.keyboard("{F6}");
+    fixture.controller.move(1);
+    expect(document.activeElement).toBe(home);
+    expect(outline(), "F6 onto the only, already focused area shows no ring").toBe("solid");
   });
 });
