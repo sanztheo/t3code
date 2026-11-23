@@ -7,7 +7,9 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
-import { act, render } from "../../test/render";
+import { act, render, stubGlobal } from "../../test/render";
+import { BackgroundThreadContext } from "./chat/backgroundThread";
+import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 
@@ -45,7 +47,7 @@ const BROWSER_SURFACE: RightPanelSurface = {
 const DIFF_SURFACE: RightPanelSurface = { id: "diff", kind: "diff" };
 
 function panel(
-  activeSurface: RightPanelSurface,
+  activeSurface: RightPanelSurface | null,
   surfaces: RightPanelSurface[] = [BROWSER_SURFACE, DIFF_SURFACE],
   overrides: Partial<RightPanelTabsProps> = {},
 ) {
@@ -63,7 +65,7 @@ function panel(
     }),
     surfaces,
     environmentId: EnvironmentId.make("environment-local"),
-    activeSurfaceId: activeSurface.id,
+    activeSurfaceId: activeSurface?.id ?? null,
     pendingSurfaceIds: new Set(),
     previewSessions: {},
     desktopByTabId: {},
@@ -298,4 +300,23 @@ it("closes the tab even when the pointer moves past the drag threshold", async (
   });
   expect(onMoveSurfaces).not.toHaveBeenCalled();
   expect(onCloseSurface).toHaveBeenCalledExactlyOnceWith(DIFF_SURFACE);
+});
+
+describe("empty right panel launcher", () => {
+  it("leaves its letter shortcuts to the active chat when its own chat is in the background", async () => {
+    const onAddTerminal = vi.fn();
+    {
+      await using _screen = await render(
+        <BackgroundThreadContext value>
+          {panel(null, undefined, { onAddTerminal })}
+        </BackgroundThreadContext>,
+      );
+      await userEvent.keyboard("t");
+      expect(onAddTerminal).not.toHaveBeenCalled();
+      expect(document.querySelector("[data-surface-launcher-keys]")).toBeNull();
+    }
+    await using _screen = await render(panel(null, undefined, { onAddTerminal }));
+    await userEvent.keyboard("t");
+    expect(onAddTerminal).toHaveBeenCalledOnce();
+  });
 });
