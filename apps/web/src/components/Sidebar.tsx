@@ -10,6 +10,7 @@ import {
   endThreadContextDrag,
   moveThreadContextDrag as moveThreadContextDragGhost,
 } from "./chat/threadContextDrag";
+import { dropSplitDrag, endSplitDrag, moveSplitDrag } from "./splitView/splitDrag";
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
@@ -1899,6 +1900,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const scroll = dragScrollRef.current;
     dragScrollRef.current = null;
     endThreadContextDrag();
+    endSplitDrag();
     if (started) {
       listMotionRef.current?.release(scroll && !scroll.outside ? scroll.labelHeight : 0);
       setDragState(null);
@@ -1947,6 +1949,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         scroll.viewport.scrollTop = scroll.top + scroll.labelHeight;
       }
       endThreadContextDrag();
+      endSplitDrag();
       return false;
     }
     restoreDragScroll();
@@ -1954,12 +1957,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const threadRef = parseScopedThreadKey(contextDragKeyRef.current ?? "");
     const title = (threadRef && readThreadShell(threadRef)?.title.trim()) || gt`Thread`;
     moveThreadContextDragGhost(point, { title, count: threads.length });
+    moveSplitDrag(point, threads);
     return true;
   };
   const dropThreadContextDrag = (point: { x: number; y: number }) => {
     if (!pointerOutsideThreadList(point)) return false;
     restoreDragScroll();
-    dropThreadContext(point, contextDragThreads());
+    const threads = contextDragThreads();
+    // Over the composer the thread becomes context; over the rest of a chat it splits the pane.
+    if (!dropThreadContext(point, threads)) {
+      const splitThread = dropSplitDrag(point, threads);
+      if (splitThread !== null) void navigateToThread(splitThread);
+    }
     return true;
   };
   // useSensor memoizes options identity; fresh options rebuild DndContext and every sortable row.
