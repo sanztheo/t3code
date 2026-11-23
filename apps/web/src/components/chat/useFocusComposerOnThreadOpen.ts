@@ -3,6 +3,7 @@ import { useEffect } from "react";
 
 import { restoreFocusOnThreadEnter } from "../../lib/terminalFocus";
 import { canReturnFocusTo, requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import { SPLIT_GROUP_PANE_ATTRIBUTE } from "../splitView/splitDrag";
 
 /** Restores thread focus as soon as the composer mounts. */
 export function useFocusComposerOnThreadOpen(
@@ -33,6 +34,9 @@ export function useFocusComposerOnThreadOpen(
           requestWorkspaceFocus({ area: "panel", selector });
           return;
         }
+        // Pressing inside a split pane makes it active, and the press already put the focus
+        // (a field, the caret in the draft) where the user wants it.
+        if (root.closest(`[${SPLIT_GROUP_PANE_ATTRIBUTE}]`)?.contains(active)) return;
         focusComposer();
       },
     });

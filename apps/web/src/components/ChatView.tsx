@@ -3382,6 +3382,7 @@ export default function ChatView(props: ChatViewProps) {
     enabled: activeThreadId !== null && !backgroundThread,
     embedded,
     composerElement: composerOverlayElement,
+    chatRoot: workspaceLayoutElement,
     keybindings,
     scriptKeybindings,
     getShortcutContext,
@@ -3492,7 +3493,11 @@ export default function ChatView(props: ChatViewProps) {
     copyActiveThreadReferenceStable,
   ]);
 
-  usePasteToFocusComposer(embedded || backgroundThread ? null : activeThreadId, composerRef);
+  usePasteToFocusComposer(
+    embedded || backgroundThread ? null : activeThreadId,
+    composerRef,
+    workspaceLayoutElement,
+  );
   // A delegated task is a remote thread's subagent.
   const isSubagentThread =
     activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
@@ -5002,7 +5007,6 @@ export default function ChatView(props: ChatViewProps) {
         worktreePath={activeThread?.worktreePath ?? null}
         onConfirm={onConfirmRevertStable}
       />
-      {embedded ? null : <LinkPullRequestDialogHost />}
       {/* A side chat's files open over its parent. A workflow step's thread has no parent chat. */}
       {!activeThreadRef ||
       (parentPanel && scopedThreadKey(parentPanel.hostRef) !== activeThreadKey) ? null : (
@@ -5020,6 +5024,8 @@ export default function ChatView(props: ChatViewProps) {
           filesHead={filesHead}
         />
       )}
+      {/* One dialog for the palette command: the active split pane's, not one per pane. */}
+      {embedded || backgroundThread ? null : <LinkPullRequestDialogHost />}
       {embedded || backgroundThread || poppedOut ? null : (
         <ThreadHandoffFollower shell={activeThreadShell} />
       )}
