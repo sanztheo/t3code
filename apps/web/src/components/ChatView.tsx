@@ -4164,14 +4164,12 @@ export default function ChatView(props: ChatViewProps) {
     "rightPanel.toggleMaximized",
   );
   const panelToggleControls = (
-    <>
-      <PanelLayoutControls
-        {...panelToggleControlProps}
-        showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
-      />
-      {splitPane ? <SplitPaneCloseButton onClose={splitPane.onClose} /> : null}
-    </>
+    <PanelLayoutControls
+      {...panelToggleControlProps}
+      showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
+    />
   );
+  const closePaneControl = splitPane ? <SplitPaneCloseButton onClose={splitPane.onClose} /> : null;
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   const panelLayoutControls = (
     <WorkspaceTitlebarControls
@@ -4184,6 +4182,7 @@ export default function ChatView(props: ChatViewProps) {
       maximizeShortcutLabel={rightPanelMaximizeShortcutLabel}
     >
       {panelToggleControls}
+      {closePaneControl}
     </WorkspaceTitlebarControls>
   );
   const workspaceFileDropHandlers = makeWorkspaceFileDropHandlers({
@@ -4268,7 +4267,6 @@ export default function ChatView(props: ChatViewProps) {
               originThreadEnvironmentId={originRef?.environmentId}
               originThreadId={originRef?.threadId}
               rightPanelOpen={inlineRightPanelOwnsTitleBar}
-              reservePaneCloseControl={splitPane !== undefined}
               // A pop-out is pinned to its thread, so its project is a label there.
               {...(poppedOut ? {} : { onNewThreadInProject: handleNewThreadInActiveProjectStable })}
               {...(activeDraftLogicalProjectKey
@@ -4276,6 +4274,8 @@ export default function ChatView(props: ChatViewProps) {
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
             />
+            {/* The sheet's controls belong to its panel; the pane keeps its own close button. */}
+            {rightPanelControlsInPanel ? closePaneControl : null}
           </header>
         )}
 
