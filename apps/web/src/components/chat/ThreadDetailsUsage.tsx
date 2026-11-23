@@ -37,6 +37,7 @@ import { cn } from "../../lib/utils";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { providerClients } from "../settings/providerDriverMeta";
 import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
@@ -418,6 +419,9 @@ export function ThreadDetailsContext({
           tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
           tick={tick}
           muted
+          {...(breakdownTarget
+            ? { toggle: { open: breakdownOpen, onToggle: () => setBreakdownOpen((open) => !open) } }
+            : {})}
           value={
             maxTokens !== null
               ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, locale)}`
@@ -457,26 +461,10 @@ export function ThreadDetailsContext({
             </>
           }
         />
-        {breakdownTarget ? (
-          <>
-            <button
-              type="button"
-              aria-label={gt("Context breakdown")}
-              aria-expanded={breakdownOpen}
-              onClick={() => setBreakdownOpen((open) => !open)}
-              className="-ms-2 flex size-6 cursor-pointer items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-black/[0.035] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset dark:hover:bg-white/[0.08]"
-            >
-              <ChevronRightIcon
-                aria-hidden
-                className={cn("size-3 transition-transform", breakdownOpen && "rotate-90")}
-              />
-            </button>
-            {breakdownOpen ? (
-              <div className="col-span-4">
-                <ThreadContextBreakdownPanel target={breakdownTarget} revision={usage.updatedAt} />
-              </div>
-            ) : null}
-          </>
+        {breakdownTarget && breakdownOpen ? (
+          <div className="col-span-4">
+            <ThreadContextBreakdownPanel target={breakdownTarget} revision={usage.updatedAt} />
+          </div>
         ) : null}
       </div>
     </ThreadDetailsSection>
@@ -652,7 +640,10 @@ function LimitRow({
   );
 }
 
-/** One label, hairline, and value row; the whole row opens the details tooltip. With `opensUsage` it links to the usage page. */
+/**
+ * One label, hairline, and value row; the whole row opens the details tooltip. With `opensUsage`
+ * it links to the usage page; with `toggle` the whole row folds what follows it.
+ */
 export function UsageRow({
   label,
   fill,
@@ -664,6 +655,7 @@ export function UsageRow({
   tooltip,
   muted = false,
   opensUsage = false,
+  toggle,
 }: {
   readonly label: string;
   /** Bar fill from 0 to 100. Null hides the bar. */
@@ -678,14 +670,16 @@ export function UsageRow({
   readonly tooltip: ReactNode;
   readonly muted?: boolean;
   readonly opensUsage?: boolean;
+  readonly toggle?: { readonly open: boolean; readonly onToggle: () => void };
 }) {
   const gt = useGT();
   // A description is only read on focus, so NVDA browse mode would skip these details.
   const rowProps = {
     "aria-label": [gt`${{ label }}: ${{ value: ariaValue }}`, ...description].join(". "),
     className: cn(
-      "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
-      opensUsage
+      "grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
+      toggle ? "col-span-4 text-start" : "col-span-3",
+      opensUsage || toggle
         ? "group cursor-pointer active:bg-black/[0.06] dark:active:bg-white/[0.12]"
         : "cursor-default",
     ),
@@ -696,6 +690,13 @@ export function UsageRow({
         render={
           opensUsage ? (
             <Link to="/usage" onClick={openUsageLimits} {...rowProps} />
+          ) : toggle ? (
+            <button
+              type="button"
+              aria-expanded={toggle.open}
+              onClick={toggle.onToggle}
+              {...rowProps}
+            />
           ) : (
             // Without a role, NVDA browse mode ignores the label and reads the visible text.
             <div role="img" tabIndex={0} {...rowProps} />
@@ -748,6 +749,15 @@ export function UsageRow({
         >
           {value}
         </span>
+        {toggle ? (
+          <ChevronRightIcon
+            aria-hidden
+            className={cn(
+              "size-3 text-muted-foreground transition-transform group-hover:text-foreground",
+              toggle.open && "rotate-90",
+            )}
+          />
+        ) : null}
       </TooltipTrigger>
       {/* Rows sit 8px inside the card; clear its edge instead of overlapping it. */}
       <TooltipPopup side="left" sideOffset={16} describesTrigger={description.length === 0}>
