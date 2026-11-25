@@ -30,6 +30,7 @@ const connectConfig: DesktopBridge["connectConfig"] =
     ? { clerkPublishableKey, clerkJwtTemplate, relayUrl }
     : null;
 const publicConfigDefine = {
+  __ARBRE_TELEMETRY_DISABLED__: JSON.stringify(repoEnv.T3CODE_ARBRE_NO_TELEMETRY === "1"),
   __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: JSON.stringify(clerkPublishableKey ?? ""),
   __T3CODE_BUILD_CONNECT_CONFIG__: JSON.stringify(connectConfig),
 };
