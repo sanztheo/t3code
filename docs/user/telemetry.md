@@ -25,6 +25,13 @@ Precedence, highest first:
 5. `T3CODE_TELEMETRY_ENABLED=true` (can override saved Off)
 6. CI detection (Off), then saved choice
 
+## Arbre builds
+
+The macOS Arbre package turns off T3 usage events, agent feedback delivery, relay tracing and
+OpenTelemetry export in the app, its bundled server and the web client it serves. The package
+applies this at launch, including from Finder. Its sign-in screens disable Clerk SDK telemetry.
+Sign-in, updates and user-requested connections still use their normal network services.
+
 ## Separate diagnostics
 
 - On mobile disable **Send crash reports** and **Send connection traces** in **Settings → About T3 Code → Diagnostics**. Host settings don't control these. Crash reports can include messages, stack traces and IDs. Review local reports before sharing.
