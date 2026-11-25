@@ -83,6 +83,13 @@ These take precedence over the saved setting and lock it. In the desktop app and
 
 Builds from before the three levels ignore the saved setting. Use `T3CODE_TELEMETRY_ENABLED=false` for those.
 
+## Arbre builds
+
+The macOS Arbre package turns off T3 usage events, agent feedback delivery, relay tracing and
+OpenTelemetry export in the app, its bundled server and the web client it serves. The package
+applies this at launch, including from Finder. Its sign-in screens disable Clerk SDK telemetry.
+Sign-in, updates and user-requested connections still use their normal network services.
+
 ## Separate diagnostics
 
 These go to a different place than usage events.
