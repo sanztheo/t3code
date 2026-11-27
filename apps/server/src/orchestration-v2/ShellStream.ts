@@ -565,6 +565,8 @@ export type ShellApplicationEvent =
       readonly sequence: number;
       readonly event: Pick<OrchestrationV2StoredEvent["event"], "threadId">;
       readonly acknowledgesCommand?: true;
+      /** A turn reported its usage, which changes the totals its delegating threads show. */
+      readonly spent?: true;
     };
 
 /** Optimistic client updates wait for these receipts, even when the command changed nothing. */
@@ -584,9 +586,13 @@ const ACKNOWLEDGED_THREAD_EVENTS: ReadonlySet<string> = new Set<
   "thread.provider-switched",
 ]);
 
+const reportsSpend = (event: OrchestrationV2StoredEvent["event"]) =>
+  event.type === "provider-turn.updated" && event.payload.turnTokenUsage !== undefined;
+
 /**
  * Transcript updates a subagent's shell row skips; a focused subagent receives them through its
- * thread subscription. `ShellChangeLog` applies the same rule to long-gap resumes.
+ * thread subscription. `ShellChangeLog` applies the same rule to long-gap resumes. A provider turn
+ * that reports token usage still reaches the shell, which totals what each conversation spent.
  */
 export function isSubagentTranscriptEvent(event: OrchestrationV2StoredEvent["event"]): boolean {
   switch (event.type) {
@@ -596,6 +602,7 @@ export function isSubagentTranscriptEvent(event: OrchestrationV2StoredEvent["eve
     case "node.updated":
       return event.payload.kind !== "root_turn" || event.payload.runId !== null;
     case "provider-turn.updated":
+      return !reportsSpend(event);
     case "message.updated":
       return true;
     default:
@@ -636,6 +643,7 @@ export function toShellApplicationEvent(stored: ApplicationStoredEvent): ShellAp
         sequence: stored.sequence,
         event: { threadId: stored.event.threadId },
         ...(ACKNOWLEDGED_THREAD_EVENTS.has(stored.event.type) && { acknowledgesCommand: true }),
+        ...(reportsSpend(stored.event) ? { spent: true as const } : {}),
       };
 }
 
