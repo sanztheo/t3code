@@ -143,6 +143,7 @@ import {
   SidebarThreadHostPressureIcon,
   SidebarThreadHostPressureLine,
 } from "./SidebarThreadHostPressure";
+import { ThreadTokenTotal, ThreadTokenTotalsFacts } from "./ThreadTokenTotals";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import {
   resolveSidebarRowLines,
@@ -353,15 +354,18 @@ function SidebarThreadTooltip({
       <ThreadHoverCard
         title={thread.title}
         footer={
-          supportsMultiplePullRequests && thread.pullRequests.length > 0 ? (
-            <div className="border-t border-border/60 pt-2 pl-0.5 text-xs text-muted-foreground">
-              <ThreadPullRequestsMiniList
-                environmentId={thread.environmentId}
-                projectId={thread.projectId}
-                pullRequests={thread.pullRequests}
-              />
-            </div>
-          ) : null
+          <>
+            {thread.tokenTotals ? <ThreadTokenTotalsFacts totals={thread.tokenTotals} /> : null}
+            {supportsMultiplePullRequests && thread.pullRequests.length > 0 ? (
+              <div className="border-t border-border/60 pt-2 pl-0.5 text-xs text-muted-foreground">
+                <ThreadPullRequestsMiniList
+                  environmentId={thread.environmentId}
+                  projectId={thread.projectId}
+                  pullRequests={thread.pullRequests}
+                />
+              </div>
+            ) : null}
+          </>
         }
       >
         {projectDisplayName ? (
@@ -1619,6 +1623,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           >
             <span className="min-w-0 truncate text-xs text-secondary-label">{modelLabel}</span>
             {providerIcon}
+            {thread.tokenTotals ? <ThreadTokenTotal totals={thread.tokenTotals} /> : null}
           </span>
         );
       case "spacer":

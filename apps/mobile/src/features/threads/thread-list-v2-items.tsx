@@ -27,6 +27,7 @@ import {
 } from "@t3tools/client-runtime/state/models";
 import { type EnvironmentId, type EnvironmentMachineKind } from "@t3tools/contracts";
 import { toServerClock } from "@t3tools/client-runtime/clock";
+import { formatTokens } from "@t3tools/shared/usageFormat";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
@@ -1589,6 +1590,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         }
       : null,
     subagents: thread.pendingBackgroundTasks.filter((task) => task.kind === "subagent").length,
+    tokenTotal: thread.tokenTotals
+      ? formatTokens(thread.tokenTotals.selfTokens + thread.tokenTotals.delegatedTokens)
+      : null,
     timeLabel,
     metrics,
     tone: {
@@ -1917,6 +1921,8 @@ export interface ThreadRowItemContent {
   } | null;
   /** Subagents the thread is running. */
   readonly subagents: number;
+  // What the conversation spent, its delegated threads included; settings previews leave it out.
+  readonly tokenTotal?: string | null;
   readonly timeLabel: string;
   readonly metrics: ThreadRowMetrics;
   readonly tone: {
@@ -2088,6 +2094,11 @@ export function threadRowItemNode(
               style={{ maxWidth: 140 }}
             >
               {agents.nameLabel}
+            </Text>
+          ) : null}
+          {content.tokenTotal ? (
+            <Text className={cn("ml-1.5 text-xs tabular-nums", tone.text)}>
+              {content.tokenTotal}
             </Text>
           ) : null}
         </View>
