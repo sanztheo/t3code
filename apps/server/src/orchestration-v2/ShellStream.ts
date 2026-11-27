@@ -512,6 +512,8 @@ export type ShellApplicationEvent =
       readonly sequence: number;
       readonly event: Pick<OrchestrationV2StoredEvent["event"], "threadId">;
       readonly acknowledgesCommand?: true;
+      /** A turn reported its usage, which changes the totals its delegating threads show. */
+      readonly spent?: true;
     };
 
 /** Optimistic client updates wait for these receipts, even when the command changed nothing. */
@@ -530,6 +532,9 @@ const ACKNOWLEDGED_THREAD_EVENTS: ReadonlySet<string> = new Set<
   "thread.model-selection-updated",
   "thread.provider-switched",
 ]);
+
+const reportsSpend = (event: OrchestrationV2StoredEvent["event"]) =>
+  event.type === "provider-turn.updated" && event.payload.turnTokenUsage !== undefined;
 
 /** Focused subagents receive these updates through their thread subscription. */
 export function shouldPublishShellApplicationEvent(
@@ -551,6 +556,7 @@ export function shouldPublishShellApplicationEvent(
   if (event.type === "turn-item.updated" && turnItemCanChangeUserWait(event.payload)) {
     return true;
   }
+  if (reportsSpend(event)) return true;
   return !(
     subagentThreadIds.has(event.threadId) &&
     (event.type === "node.updated" ||
@@ -573,6 +579,7 @@ export function toShellApplicationEvent(stored: ApplicationStoredEvent): ShellAp
         sequence: stored.sequence,
         event: { threadId: stored.event.threadId },
         ...(ACKNOWLEDGED_THREAD_EVENTS.has(stored.event.type) && { acknowledgesCommand: true }),
+        ...(reportsSpend(stored.event) ? { spent: true as const } : {}),
       };
 }
 
