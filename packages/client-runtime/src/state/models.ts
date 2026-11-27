@@ -236,6 +236,8 @@ export interface EnvironmentThreadShell {
   readonly movedFrom?: OrchestrationV2ThreadShell["movedFrom"];
   /** The workflow run this thread is an agent step of, if it is one. */
   readonly workflowRun: OrchestrationV2ThreadShell["workflowRun"] | null;
+  /** What it and the threads it delegated to spent; null until a turn reports usage. */
+  readonly tokenTotals: OrchestrationV2ThreadShell["tokenTotals"] | null;
   readonly activeProviderThreadId: OrchestrationV2ThreadShell["activeProviderThreadId"];
   readonly latestRun: ThreadRunSummary | null;
   readonly runtime: ThreadRuntimeSummary | null;
@@ -430,6 +432,7 @@ export function presentThreadShell(
     handoff: thread.handoff ?? null,
     movedFrom: thread.movedFrom,
     workflowRun: thread.workflowRun ?? null,
+    tokenTotals: thread.tokenTotals ?? null,
     activeProviderThreadId: thread.activeProviderThreadId,
     latestRun,
     runtime,
