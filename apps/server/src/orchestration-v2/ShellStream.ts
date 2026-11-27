@@ -627,6 +627,8 @@ export type ShellApplicationEvent =
       readonly sequence: number;
       readonly event: Pick<OrchestrationV2StoredEvent["event"], "threadId">;
       readonly acknowledgesCommand?: true;
+      /** A turn reported its usage, which changes the totals its delegating threads show. */
+      readonly spent?: true;
     };
 
 /** Optimistic client updates wait for these receipts, even when the command changed nothing. */
@@ -646,6 +648,9 @@ const ACKNOWLEDGED_THREAD_EVENTS: ReadonlySet<string> = new Set<
   "thread.provider-switched",
 ]);
 
+const reportsSpend = (event: OrchestrationV2StoredEvent["event"]) =>
+  event.type === "provider-turn.updated" && event.payload.turnTokenUsage !== undefined;
+
 /**
  * Events that cannot change any field of `OrchestrationV2ThreadShell` (for any thread, not just
  * subagents); skipping them avoids rebuilding and decoding the full shell row every 50ms during
@@ -658,7 +663,7 @@ export function isNonShellThreadEvent(event: OrchestrationV2StoredEvent["event"]
     case "node.updated":
       return event.payload.kind !== "root_turn" || event.payload.runId !== null;
     case "provider-turn.updated":
-      return true;
+      return !reportsSpend(event);
     case "plan.updated":
       return event.payload.kind !== "proposed_plan";
     default:
@@ -668,7 +673,8 @@ export function isNonShellThreadEvent(event: OrchestrationV2StoredEvent["event"]
 
 /**
  * Transcript updates a subagent's shell row skips; a focused subagent receives them through its
- * thread subscription. `ShellChangeLog` applies the same rule to long-gap resumes.
+ * thread subscription. `ShellChangeLog` applies the same rule to long-gap resumes. A provider turn
+ * that reports token usage still reaches the shell, which totals what each conversation spent.
  */
 export function isSubagentTranscriptEvent(event: OrchestrationV2StoredEvent["event"]): boolean {
   if (isNonShellThreadEvent(event)) return true;
@@ -716,6 +722,7 @@ export function toShellApplicationEvent(stored: ApplicationStoredEvent): ShellAp
         sequence: stored.sequence,
         event: { threadId: stored.event.threadId },
         ...(ACKNOWLEDGED_THREAD_EVENTS.has(stored.event.type) && { acknowledgesCommand: true }),
+        ...(reportsSpend(stored.event) ? { spent: true as const } : {}),
       };
 }
 
