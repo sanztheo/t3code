@@ -49,6 +49,7 @@ import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useEnvironmentQuery } from "../../state/query";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
+import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { textDirection } from "../../textDirection";
 import ChatMarkdown from "../ChatMarkdown";
@@ -252,6 +253,9 @@ export function WorkflowInbox({
       input: { runIds: (live.data?.runs ?? []).map((run) => run.runId).toSorted() },
     }),
   ).data;
+  const workingRunIds = useAtomValue(
+    environmentThreadShells.workingWorkflowRunsAtom(environmentId),
+  );
   const canAnswer = useAtomValue(
     serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
   );
@@ -340,6 +344,7 @@ export function WorkflowInbox({
           snapshot.workflows,
           listedWorkflowRuns(snapshot.runs, true).runs,
           snapshot.questions,
+          workingRunIds,
         );
   const nodes = groups === null ? [] : allWorkflowRunNodes(groups);
   const nodeById = new Map(nodes.map((node) => [node.run.runId, node]));
@@ -1305,6 +1310,7 @@ export function WorkflowInbox({
                       nowMs={nowMs}
                       node={nodeById.get(row.runId) ?? null}
                       tokens={runTokens?.[row.runId]}
+                      workingAgain={row.run?.endedAt != null && workingRunIds.has(row.runId)}
                       kindLabel={kindLabel(row.ask?.kind ?? "")}
                       asks={askOpen(row.ask)}
                       current={row.key === current?.key}
@@ -1512,6 +1518,7 @@ function InboxRowItem({
   failed,
   onPick,
   tokens,
+  workingAgain,
 }: {
   readonly row: WorkflowInboxRow;
   readonly index: number;
@@ -1528,6 +1535,8 @@ function InboxRowItem({
   readonly onPick: () => void;
   /** What the run spent so far; absent until it spends. */
   readonly tokens: number | undefined;
+  /** It ended, then someone sent to one of its agents, which is working. */
+  readonly workingAgain: boolean;
 }) {
   const title = row.run?.title ?? row.ask?.view.title ?? row.runId;
   return (
@@ -1584,6 +1593,10 @@ function InboxRowItem({
           </span>
           <RowAge value={row.ask?.question.askedAt ?? row.run?.updatedAt ?? null} nowMs={nowMs} />
         </>
+      ) : workingAgain ? (
+        <span className="w-28 shrink-0 truncate text-xs text-muted-foreground">
+          <T context="workflow run row">Ended · an agent is working again</T>
+        </span>
       ) : (
         <RunPhase node={node} nowMs={nowMs} />
       )}
