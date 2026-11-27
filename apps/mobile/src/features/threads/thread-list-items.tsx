@@ -45,6 +45,7 @@ import { toServerClock } from "@t3tools/client-runtime/clock";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { formatTokens } from "@t3tools/shared/usageFormat";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
 import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
@@ -2408,6 +2409,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         }
       : null,
     subagents: thread.runningSubagentCount ?? 0,
+    tokenTotal: thread.tokenTotals
+      ? formatTokens(thread.tokenTotals.selfTokens + thread.tokenTotals.delegatedTokens)
+      : null,
     timeLabel,
     metrics,
     tone: {
@@ -2981,6 +2985,8 @@ export interface ThreadRowItemContent {
   } | null;
   /** Subagents the thread is running. */
   readonly subagents: number;
+  // What the conversation spent, its delegated threads included; settings previews leave it out.
+  readonly tokenTotal?: string | null;
   readonly timeLabel: string;
   readonly metrics: ThreadRowMetrics;
   readonly tone: {
@@ -3202,6 +3208,11 @@ export function threadRowItemNode(
               style={{ maxWidth: 140 }}
             >
               {agents.nameLabel}
+            </Text>
+          ) : null}
+          {content.tokenTotal ? (
+            <Text className={cn("ml-1.5 text-xs tabular-nums", tone.text)}>
+              {content.tokenTotal}
             </Text>
           ) : null}
         </View>
