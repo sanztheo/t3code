@@ -210,11 +210,22 @@ function applyActiveThreadPatch(
   };
 }
 
+/**
+ * Several thread rows can share one sequence, such as the threads above one whose spend changed,
+ * and the live buffer may deliver them apart. A thread row holds the shell read at or after its
+ * sequence, so one at the held sequence still applies; any other event there is already held.
+ */
+const isStale = (event: ShellStreamEvent, sequence: number) =>
+  (event.kind === "thread.updated" || event.kind === "thread.patched") &&
+  event.location === "active"
+    ? event.sequence < sequence
+    : event.sequence <= sequence;
+
 export function applyShellStreamEvent(
   snapshot: OrchestrationV2ShellSnapshot,
   event: ShellStreamEvent,
 ): OrchestrationV2ShellSnapshot {
-  if (event.sequence <= snapshot.snapshotSequence) return snapshot;
+  if (isStale(event, snapshot.snapshotSequence)) return snapshot;
 
   switch (event.kind) {
     case "cursor":
@@ -250,7 +261,9 @@ export function applyShellStreamEvent(
         event.location === "active" ? findIndexById(snapshot.threads, event.thread.id) : -1;
       const existing = existingIndex === -1 ? undefined : snapshot.threads[existingIndex];
       if (existing !== undefined && sameData(existing, event.thread)) {
-        return { ...snapshot, snapshotSequence: event.sequence };
+        return event.sequence === snapshot.snapshotSequence
+          ? snapshot
+          : { ...snapshot, snapshotSequence: event.sequence };
       }
       return {
         ...snapshot,
@@ -356,9 +369,7 @@ export function applyShellStreamEventsWithStatus(
   let sequence = snapshot.snapshotSequence;
   let missingPatchTarget = false;
   for (const event of events) {
-    // One batch can carry several rows at the same sequence, such as the threads above one whose
-    // spend changed; all of them apply, while anything the snapshot already holds stays stale.
-    if (event.sequence <= snapshot.snapshotSequence || event.sequence < sequence) continue;
+    if (isStale(event, snapshot.snapshotSequence) || event.sequence < sequence) continue;
     switch (event.kind) {
       case "cursor":
         break;
@@ -410,16 +421,19 @@ export function applyShellStreamEventsWithStatus(
   if (sequence === snapshot.snapshotSequence) {
     return { snapshot, missingPatchTarget };
   }
-  return {
-    snapshot: {
-      ...snapshot,
-      snapshotSequence: sequence,
-      projects: projects.finish(),
-      threads: threads.finish(),
-      archivedThreads: archivedThreads.finish(),
-    },
-    missingPatchTarget,
+  const next = {
+    ...snapshot,
+    snapshotSequence: sequence,
+    projects: projects.finish(),
+    threads: threads.finish(),
+    archivedThreads: archivedThreads.finish(),
   };
+  const unchanged =
+    sequence === snapshot.snapshotSequence &&
+    next.projects === snapshot.projects &&
+    next.threads === snapshot.threads &&
+    next.archivedThreads === snapshot.archivedThreads;
+  return { snapshot: unchanged ? snapshot : next, missingPatchTarget };
 }
 
 /** Apply ordered deltas with one index and at most one new array per collection. */
