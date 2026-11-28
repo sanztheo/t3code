@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   type EnvironmentId,
+  WORKFLOW_RUN_TOKEN_TOTALS_MAX,
   type WorkflowRunsSnapshot,
   type WorkflowRunSubject,
 } from "@t3tools/contracts";
@@ -44,6 +45,7 @@ import {
   defaultWorkflowListTab,
   defaultWorkflowRunId,
   groupWorkflowRuns,
+  isWorkflowRunWorkingAgain,
   listedWorkflowRuns,
   workflowQuestionKinds,
   workflowReferenceThreadId,
@@ -149,7 +151,13 @@ export function WorkflowRunsView({
   const runTokens = useEnvironmentQuery(
     serverEnvironment.workflowRunTokenTotals({
       environmentId,
-      input: { runIds: (live.data?.runs ?? []).map((run) => run.runId).toSorted() },
+      input: {
+        runIds: (live.data?.runs ?? [])
+          .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+          .slice(0, WORKFLOW_RUN_TOKEN_TOTALS_MAX)
+          .map((run) => run.runId)
+          .toSorted(),
+      },
     }),
   ).data;
   const workingRunIds = useAtomValue(
@@ -503,7 +511,7 @@ export function WorkflowRunsView({
                         onOpenReference(node.run.runId, subject, opener)
                       }
                       tokens={runTokens?.[node.run.runId]}
-                      workingAgain={node.run.endedAt !== null && workingRunIds.has(node.run.runId)}
+                      workingAgain={isWorkflowRunWorkingAgain(node, workingRunIds)}
                     />
                   ))}
                 </ul>
