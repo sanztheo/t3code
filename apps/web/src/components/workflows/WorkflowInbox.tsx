@@ -9,6 +9,7 @@ import {
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
+  isWorkflowRunWorkingAgain,
   listedWorkflowRuns,
   workflowResultLines,
   workflowRunInvolves,
@@ -21,6 +22,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   EnvironmentId,
   ThreadId,
+  WORKFLOW_RUN_TOKEN_TOTALS_MAX,
   type WorkflowRunReference,
   type WorkflowRunSubject,
   WorkflowRequestError,
@@ -246,7 +248,13 @@ export function WorkflowInbox({
   const runTokens = useEnvironmentQuery(
     serverEnvironment.workflowRunTokenTotals({
       environmentId,
-      input: { runIds: (live.data?.runs ?? []).map((run) => run.runId).toSorted() },
+      input: {
+        runIds: (live.data?.runs ?? [])
+          .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+          .slice(0, WORKFLOW_RUN_TOKEN_TOTALS_MAX)
+          .map((run) => run.runId)
+          .toSorted(),
+      },
     }),
   ).data;
   const workingRunIds = useAtomValue(
@@ -340,6 +348,10 @@ export function WorkflowInbox({
         );
   const nodes = groups === null ? [] : allWorkflowRunNodes(groups);
   const nodeById = new Map(nodes.map((node) => [node.run.runId, node]));
+  const isWorkingAgain = (runId: string) => {
+    const node = nodeById.get(runId);
+    return node !== undefined && isWorkflowRunWorkingAgain(node, workingRunIds);
+  };
   // A run another invoked is reached through the piece of work it is part of.
   const rootOf = (runId: string) => {
     let node = nodeById.get(runId);
@@ -1294,7 +1306,7 @@ export function WorkflowInbox({
                       nowMs={nowMs}
                       node={nodeById.get(row.runId) ?? null}
                       tokens={runTokens?.[row.runId]}
-                      workingAgain={row.run?.endedAt != null && workingRunIds.has(row.runId)}
+                      workingAgain={isWorkingAgain(row.runId)}
                       kindLabel={kindLabel(row.ask?.kind ?? "")}
                       asks={askOpen(row.ask)}
                       current={row.key === current?.key}
