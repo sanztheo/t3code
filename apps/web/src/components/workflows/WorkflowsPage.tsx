@@ -391,7 +391,7 @@ export function WorkflowsPage() {
                   ...(thread.environmentId === null ? {} : { env: thread.environmentId }),
                 })
               }
-              onOpenDefinitions={openDefinitions}
+              onOpenDefinitions={() => openDefinitions(null)}
             />
           )}
         </div>
