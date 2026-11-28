@@ -11,11 +11,9 @@ import {
   type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowRunReference,
-  type WorkflowRunTokens,
 } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { formatPercent, formatTokens } from "@t3tools/shared/usageFormat";
 import { msg, T, useGT, useMessages, Var, ordinal, part as gtPart, plural } from "gt-react";
 import {
   ArrowLeftIcon,
@@ -53,9 +51,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import ChatMarkdown from "../ChatMarkdown";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { Button, InlineButton } from "../ui/button";
+import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   buildWorkflowFeed,
@@ -219,10 +216,6 @@ const queuedText = (beat: WorkflowBeat, resolve: MessageResolver) =>
         )}`,
       );
 
-/** What each step of the open run spent, by step name, for its row and its card. */
-const StepTokens = createContext<Readonly<Record<string, number>>>({});
-const NO_STEP_TOKENS: Readonly<Record<string, number>> = {};
-
 // The loading view and the timeline each draw a question's card, so a reason typed while the
 // steps load is kept here rather than in the card that is about to be replaced.
 const AnswerDrafts = createContext<{
@@ -242,7 +235,6 @@ export function WorkflowRunFeed({
   embedded = false,
   context,
   referencesAfter,
-  onOpenDefinition,
 }: {
   readonly environmentId: EnvironmentId;
   readonly node: WorkflowRunNode;
@@ -263,8 +255,6 @@ export function WorkflowRunFeed({
   readonly context?: ReactNode;
   /** Beside the run's linked items, the host's actions for them. */
   readonly referencesAfter?: ReactNode;
-  /** Open the definition file, or every file when the run's workflow is in none of them. */
-  readonly onOpenDefinition: (file: string | null) => void;
 }) {
   const { run } = node;
   const gt = useGT();
@@ -329,14 +319,6 @@ export function WorkflowRunFeed({
     : wholeSeconds(nowMs - Date.parse(run.startedAt));
   const steps = detail.data?.steps;
   const references = detail.data?.references ?? [];
-  const runTokens = detail.data?.tokens;
-  const definitions = useEnvironmentQuery(
-    serverEnvironment.workflowDefinition({ environmentId, input: {} }),
-  );
-  const definitionFile =
-    definitions.data?.files.find((file) =>
-      file.workflows.includes(`${run.workflow}@${run.version}`),
-    )?.name ?? null;
   // An open transcript is one thread in one environment; `env` is absent for the run's own.
   const openThread = shownTab !== null && "thread" in shownTab ? shownTab : null;
   const chip = (reference: WorkflowRunReference, small = false) => (
@@ -521,7 +503,6 @@ export function WorkflowRunFeed({
 
   return (
     <AnswerDrafts.Provider value={answerDrafts}>
-      <StepTokens.Provider value={runTokens?.byStep ?? NO_STEP_TOKENS}>
       <article aria-label={run.title} className="flex w-full min-w-0 flex-col px-5 pt-5 pb-10">
         <header className="space-y-1">
           {context}
@@ -541,84 +522,15 @@ export function WorkflowRunFeed({
               className="block cursor-pointer text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
               onClick={() => onSelect(parent.runId)}
             >
-              <ArrowLeftIcon />
-              <T context="noun, the list of workflow runs">Runs</T>
-            </Button>
-            {parent === null ? null : (
-              <button
-                type="button"
-                className="block cursor-pointer text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                onClick={() => onSelect(parent.runId)}
-              >
-                <T>
-                  Part of <Var>{parent.title}</Var>
-                </T>
-              </button>
-            )}
-            <div className="flex items-center gap-2">
-              <h2 className="min-w-0 flex-1 text-base font-semibold break-words">{run.title}</h2>
-              <WorkflowStateWord node={node} />
-              {ended ? null : (
-                <Button
-                  size="xs"
-                  variant="ghost-destructive"
-                  disabled={busy || !canCancel}
-                  title={gt("Cancel run")}
-                  onClick={() => void cancelRun()}
-                >
-                  <SquareIcon className="size-2.5 fill-current" />
-                  {gt("Stop")}
-                </Button>
-              )}
-            </div>
-            <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-              <WorkflowChip name={run.workflow} />
-              <span>{run.workflow}</span>
-              <span aria-hidden>·</span>
-              <span>
-                <T>
-                  started{" "}
-                  <Var>
-                    <RelativeLabel value={run.startedAt} />
-                  </Var>
-                </T>
-              </span>
-              {run.status === "paused" ? null : (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>
-                    {ended
-                      ? gt("took {duration}", { duration: formatDuration(ranMs, m) })
-                      : gt("{duration} so far", { duration: formatDuration(ranMs, m) })}
-                  </span>
-                </>
-              )}
-              {runTokens === undefined ? null : (
-                <>
-                  <span aria-hidden>·</span>
-                  {/* A run that ends on an agent has no end card, so the split by model lives here. */}
-                  <Popover>
-                    <PopoverTrigger openOnHover render={<InlineButton tone="muted" />}>
-                      <span className="tabular-nums">
-                        {ended
-                          ? gt("{tokens} tokens", { tokens: formatTokens(runTokens.total) })
-                          : gt("{tokens} tokens so far", { tokens: formatTokens(runTokens.total) })}
-                      </span>
-                    </PopoverTrigger>
-                    <PopoverPopup side="bottom" className="w-72">
-                      <RunTokensFacts tokens={runTokens} />
-                    </PopoverPopup>
-                  </Popover>
-                </>
-              )}
-              {run.retired ? (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>
-                    <T>its version is no longer registered</T>
-                  </span>
-                </>
-              ) : null}
+              <T>
+                Part of <Var>{parent.title}</Var>
+              </T>
+            </button>
+          )}
+          <div className="flex items-center gap-2">
+            <h2 className="min-w-0 flex-1 text-base font-semibold break-words">{run.title}</h2>
+            <WorkflowStateWord node={node} />
+            {ended ? null : (
               <Button
                 size="xs"
                 variant="ghost-destructive"
@@ -629,15 +541,6 @@ export function WorkflowRunFeed({
                 <SquareIcon className="size-2.5 fill-current" />
                 {gt`Stop`}
               </Button>
-            </p>
-            {references.length === 0 ? null : (
-              <ul aria-label={gt("What the run touched")} className="flex flex-wrap gap-1.5 pt-1.5">
-                {references.map((reference) => (
-                  <li key={`${reference.kind}:${reference.key}`} className="min-w-0">
-                    {chip(reference, reference.title !== "" && run.title.includes(reference.title))}
-                  </li>
-                ))}
-              </ul>
             )}
           </div>
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
@@ -662,24 +565,6 @@ export function WorkflowRunFeed({
                 </span>
               </>
             )}
-            {runTokens === undefined ? null : (
-              <>
-                <span aria-hidden>·</span>
-                {/* A run that ends on an agent has no end card, so the split by model lives here. */}
-                <Popover>
-                  <PopoverTrigger openOnHover render={<InlineButton tone="muted" />}>
-                    <span className="tabular-nums">
-                      {ended
-                        ? gt`${{ tokens: formatTokens(runTokens.total) }} tokens`
-                        : gt`${{ tokens: formatTokens(runTokens.total) }} tokens so far`}
-                    </span>
-                  </PopoverTrigger>
-                  <PopoverPopup side="bottom" className="w-72">
-                    <RunTokensFacts tokens={runTokens} />
-                  </PopoverPopup>
-                </Popover>
-              </>
-            )}
             {run.retired ? (
               <>
                 <span aria-hidden>·</span>
@@ -688,15 +573,6 @@ export function WorkflowRunFeed({
                 </span>
               </>
             ) : null}
-            <Button
-              size="xs"
-              variant="ghost-muted"
-              className="ms-1"
-              onClick={() => onOpenDefinition(definitionFile)}
-            >
-              <T context="a workflow's definition file">Definition</T>
-              <ArrowUpRightIcon />
-            </Button>
           </p>
           {references.length === 0 && referencesAfter === undefined ? null : (
             <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
@@ -807,9 +683,6 @@ export function WorkflowRunFeed({
                     <p className="mt-3 text-sm break-words whitespace-pre-wrap">{run.detail}</p>
                   ) : null}
                   <ResultLines lines={resultLines} />
-                  {runTokens === undefined ? null : (
-                    <RunTokensFacts tokens={runTokens} className="mt-4 border-t border-border pt-3" />
-                  )}
                 </FeedCard>
               ) : (
                 <p className="text-xs text-muted-foreground">
@@ -820,7 +693,6 @@ export function WorkflowRunFeed({
           </div>
         )}
       </article>
-      </StepTokens.Provider>
     </AnswerDrafts.Provider>
   );
 }
@@ -939,7 +811,6 @@ function TimelineRow({
   verbTone = "working",
   aside,
   asideTone,
-  tokens,
   duration,
   selected,
   current = false,
@@ -960,8 +831,6 @@ function TimelineRow({
   readonly verbTone?: keyof typeof VERB_TONE;
   readonly aside?: string | null;
   readonly asideTone?: "failed";
-  /** What the step spent, beside how long it took. */
-  readonly tokens?: string | null;
   readonly duration?: string | null;
   readonly selected: boolean;
   /** The pane beside the timeline shows it. */
@@ -1038,11 +907,6 @@ function TimelineRow({
       {verb ? (
         <span className={cn("relative max-w-[40%] shrink-0 truncate text-xs", VERB_TONE[verbTone])}>
           {verb}
-        </span>
-      ) : null}
-      {tokens ? (
-        <span className="relative shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-          {tokens}
         </span>
       ) : null}
       <span className="relative min-w-12 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
@@ -1417,7 +1281,6 @@ function WorkflowBeatRow({
   const under = beat.status === "running";
   const failed = beat.status === "failed";
   const said = workflowAgentSummary(beat).said;
-  const spent = useContext(StepTokens)[beat.name];
   const answer = beat.kind === "ask" ? workflowAnswer(beat.result) : null;
   const sessionId = useEnvironmentSessionId(environmentId);
   const wakes = beat.detail === null ? Number.NaN : Date.parse(beat.detail);
@@ -1532,7 +1395,6 @@ function WorkflowBeatRow({
       }
       aside={aside}
       {...(failed ? { asideTone: "failed" as const } : {})}
-      tokens={spent === undefined ? null : formatTokens(spent)}
       duration={workflowStepTime(elapsedOf(beat), m, locale)}
       selected={selected}
       current={current}
@@ -1620,46 +1482,6 @@ function ResultLines({
     );
   }
   return <Facts facts={lines.map((line) => ({ label: line.label ?? "", value: line.value }))} />;
-}
-
-/** What the run spent in all, then by model, under how it ended. */
-function RunTokensFacts({
-  tokens,
-  className,
-}: {
-  readonly tokens: WorkflowRunTokens;
-  readonly className?: string;
-}) {
-  const gt = useGT();
-  return (
-    <div className={className}>
-      <div className="flex items-baseline gap-2 text-sm">
-        <span className="min-w-0 flex-1 font-semibold tabular-nums">
-          {gt("{tokens} tokens", { tokens: formatTokens(tokens.total) })}
-        </span>
-        {tokens.cachedTokens > 0 ? (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {gt("{share} cache reads", {
-              share: formatPercent(tokens.cachedTokens / tokens.total, 0),
-            })}
-          </span>
-        ) : null}
-      </div>
-      <dl className="mt-1.5 grid grid-cols-[minmax(0,1fr)_max-content] gap-x-4 gap-y-1.5 text-sm">
-        {tokens.byModel.map((row) => (
-          <div key={row.model} className="contents">
-            <dt className="truncate text-muted-foreground">
-              {formatModelSlugName(row.model)} ·{" "}
-              {gt("{count, plural, one {{count} step} other {{count} steps}}", {
-                count: row.steps,
-              })}
-            </dt>
-            <dd className="text-right tabular-nums">{formatTokens(row.tokens)}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
 }
 
 /** What a step left behind, as a list of names and values. */
@@ -1939,7 +1761,6 @@ function WorkflowAgentCard({
   const under = beat.status === "running";
   const length = formatDuration(elapsedOf(beat), m);
   const summary = workflowAgentSummary(beat);
-  const spent = useContext(StepTokens)[beat.name];
   const start = summary.said === null ? null : workflowSaidStart(summary.said, SAID_SHOWN);
   const liveWord = !under
     ? null
@@ -1954,7 +1775,6 @@ function WorkflowAgentCard({
     shell === null ? null : formatModelSlugName(shell.modelSelection.model),
     liveWord,
     length,
-    spent === undefined ? null : gt("{tokens} tokens", { tokens: formatTokens(spent) }),
     beat.attempts > 1 ? nthTry(beat.attempts, m) : null,
     elsewhere ? gt`on ${{ environment: threadOpen.label ?? threadEnvironmentId }}` : null,
   ]
