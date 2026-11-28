@@ -20,11 +20,13 @@ import {
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
+  WORKFLOW_RUN_TOKEN_TOTALS_MAX,
   type WorkflowRunReference,
   type WorkflowRunSubject,
   type WorkflowStep,
   WorkflowRequestError,
 } from "@t3tools/contracts/workflow";
+import { formatTokens } from "@t3tools/shared/usageFormat";
 import { useMessages, part, plural, T, useGT, Var } from "gt-react";
 import {
   ArrowLeftIcon,
@@ -239,11 +241,24 @@ export function WorkflowInbox({
   readonly onCloseLinked: () => void;
   /** Shows an agent step's thread in place of the detail, on the environment it runs in. */
   readonly onOpenThread: (runId: string, thread: WorkflowThreadTarget) => void;
-  readonly onOpenDefinitions: () => void;
+  /** All the definition files, or `file` in the editor. */
+  readonly onOpenDefinitions: (file: string | null) => void;
 }) {
   const gt = useGT();
   const wide = useMediaQuery("md");
   const live = useEnvironmentQuery(serverEnvironment.workflowsLive({ environmentId, input: {} }));
+  const runTokens = useEnvironmentQuery(
+    serverEnvironment.workflowRunTokenTotals({
+      environmentId,
+      input: {
+        runIds: (live.data?.runs ?? [])
+          .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+          .slice(0, WORKFLOW_RUN_TOKEN_TOTALS_MAX)
+          .map((run) => run.runId)
+          .toSorted(),
+      },
+    }),
+  ).data;
   const canAnswer = useAtomValue(
     serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
   );
@@ -985,7 +1000,7 @@ export function WorkflowInbox({
             The last version that did keeps running.
           </T>
         </span>
-        <Button size="xs" variant="outline" onClick={onOpenDefinitions}>
+        <Button size="xs" variant="outline" onClick={() => onOpenDefinitions(null)}>
           <T>Open the file</T>
         </Button>
       </div>
@@ -1076,7 +1091,7 @@ export function WorkflowInbox({
               <button
                 type="button"
                 className="underline underline-offset-2 hover:text-foreground"
-                onClick={onOpenDefinitions}
+                onClick={() => onOpenDefinitions(null)}
               >
                 Definitions
               </button>
@@ -1117,6 +1132,7 @@ export function WorkflowInbox({
       {...(decides ? { onDecide: closeRun } : {})}
       context={context}
       referencesAfter={linkActions}
+      onOpenDefinition={onOpenDefinitions}
     />
   );
   const loadingRun = (
@@ -1295,6 +1311,7 @@ export function WorkflowInbox({
                       count={queue.length}
                       nowMs={nowMs}
                       node={nodeById.get(row.runId) ?? null}
+                      tokens={runTokens?.[row.runId]}
                       kindLabel={kindLabel(row.ask?.kind ?? "")}
                       asks={askOpen(row.ask)}
                       current={row.key === current?.key}
@@ -1501,6 +1518,7 @@ function InboxRowItem({
   pending,
   failed,
   onPick,
+  tokens,
 }: {
   readonly row: WorkflowInboxRow;
   readonly index: number;
@@ -1515,6 +1533,8 @@ function InboxRowItem({
   readonly pending: string | null;
   readonly failed: boolean;
   readonly onPick: () => void;
+  /** What the run spent so far; absent until it spends. */
+  readonly tokens: number | undefined;
 }) {
   const title = row.run?.title ?? row.ask?.view.title ?? row.runId;
   return (
@@ -1549,6 +1569,11 @@ function InboxRowItem({
         {title}
       </span>
       {node === null ? null : <WorkflowRunTrack node={node} className="hidden sm:flex" />}
+      {tokens === undefined ? null : (
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {formatTokens(tokens)}
+        </span>
+      )}
       {answered !== null || pending !== null || asks || node === null ? (
         <>
           <span
