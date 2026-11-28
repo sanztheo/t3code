@@ -1,12 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   type EnvironmentId,
-  WORKFLOW_RUN_TOKEN_TOTALS_MAX,
   type WorkflowRunsSnapshot,
   type WorkflowRunSubject,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
-import { formatTokens } from "@t3tools/shared/usageFormat";
 import { WorkflowIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { useEffect, useState, type ReactNode } from "react";
@@ -24,7 +22,6 @@ import {
 import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
-import { environmentThreadShells } from "../../state/threads";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { RightPanelTabs } from "../RightPanelTabs";
@@ -45,7 +42,6 @@ import {
   defaultWorkflowListTab,
   defaultWorkflowRunId,
   groupWorkflowRuns,
-  isWorkflowRunWorkingAgain,
   listedWorkflowRuns,
   workflowQuestionKinds,
   workflowReferenceThreadId,
@@ -144,25 +140,9 @@ export function WorkflowRunsView({
     reference: WorkflowRunSubject,
     opener: HTMLButtonElement,
   ) => void;
-  /** All the definition files, or `file` in the editor. */
-  readonly onOpenDefinitions: (file: string | null) => void;
+  readonly onOpenDefinitions: () => void;
 }) {
   const live = useEnvironmentQuery(serverEnvironment.workflowsLive({ environmentId, input: {} }));
-  const runTokens = useEnvironmentQuery(
-    serverEnvironment.workflowRunTokenTotals({
-      environmentId,
-      input: {
-        runIds: (live.data?.runs ?? [])
-          .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-          .slice(0, WORKFLOW_RUN_TOKEN_TOTALS_MAX)
-          .map((run) => run.runId)
-          .toSorted(),
-      },
-    }),
-  ).data;
-  const workingRunIds = useAtomValue(
-    environmentThreadShells.workingWorkflowRunsAtom(environmentId),
-  );
   const snapshot = live.data ?? EMPTY_SNAPSHOT;
   const [pickedTab, setPickedTab] = useState<WorkflowListTab | null>(null);
   const [workflow, setWorkflow] = useState(EVERY_WORKFLOW);
@@ -200,7 +180,7 @@ export function WorkflowRunsView({
             The last version that did keeps running.
           </T>
         </span>
-        <Button size="xs" variant="outline" onClick={() => onOpenDefinitions(null)}>
+        <Button size="xs" variant="outline" onClick={onOpenDefinitions}>
           <T>Open the file</T>
         </Button>
       </div>
@@ -236,12 +216,7 @@ export function WorkflowRunsView({
     (run) => run.runId === selectedRunId && run.status === "skipped",
   );
   const visible = listedWorkflowRuns(snapshot.runs, showSkipped || openedSkipped);
-  const groups = groupWorkflowRuns(
-    snapshot.workflows,
-    visible.runs,
-    snapshot.questions,
-    workingRunIds,
-  );
+  const groups = groupWorkflowRuns(snapshot.workflows, visible.runs, snapshot.questions);
   const lists = workflowRunLists(groups);
   const all = allWorkflowRunNodes(groups);
   const section = groups.workflows.find((candidate) => candidate.name === workflow) ?? null;
@@ -368,7 +343,7 @@ export function WorkflowRunsView({
             <button
               type="button"
               className="underline underline-offset-2 hover:text-foreground"
-              onClick={() => onOpenDefinitions(null)}
+              onClick={onOpenDefinitions}
             >
               Definitions
             </button>
@@ -510,8 +485,6 @@ export function WorkflowRunsView({
                       onOpenSubject={(subject, opener) =>
                         onOpenReference(node.run.runId, subject, opener)
                       }
-                      tokens={runTokens?.[node.run.runId]}
-                      workingAgain={isWorkflowRunWorkingAgain(node, workingRunIds)}
                     />
                   ))}
                 </ul>
@@ -547,7 +520,6 @@ export function WorkflowRunsView({
                   onOpenReference={(reference, opener) =>
                     onOpenReference(shown.run.runId, reference, opener)
                   }
-                  onOpenDefinition={onOpenDefinitions}
                 />
               )}
             </ScrollArea>
@@ -638,8 +610,6 @@ function WorkflowRunListItem({
   subjectOpen,
   onSelect,
   onOpenSubject,
-  tokens,
-  workingAgain,
 }: {
   readonly node: WorkflowRunNode;
   readonly current: boolean;
@@ -647,10 +617,6 @@ function WorkflowRunListItem({
   readonly subjectOpen: boolean;
   readonly onSelect: (runId: string | null) => void;
   readonly onOpenSubject: (subject: WorkflowRunSubject, opener: HTMLButtonElement) => void;
-  /** What the run spent so far; absent until it spends. */
-  readonly tokens: number | undefined;
-  /** It ended, then someone sent to one of its agents, which is working. */
-  readonly workingAgain: boolean;
 }) {
   const { run } = node;
   const about = run.subject;
@@ -674,14 +640,7 @@ function WorkflowRunListItem({
         </span>
         <span className="truncate text-sm text-foreground">{run.title}</span>
         <span className="flex min-w-0 gap-1.5 text-xs text-muted-foreground">
-          <span className="min-w-0 flex-1 truncate">
-            {workingAgain
-              ? m(msg("Ended · an agent is working again", { $context: "workflow run row" }))
-              : workflowRunNow(node, m)}
-          </span>
-          {tokens === undefined ? null : (
-            <span className="shrink-0 tabular-nums">{formatTokens(tokens)}</span>
-          )}
+          <span className="min-w-0 flex-1 truncate">{workflowRunNow(node, m)}</span>
           <span className="shrink-0">
             <RelativeLabel value={run.updatedAt} />
           </span>
