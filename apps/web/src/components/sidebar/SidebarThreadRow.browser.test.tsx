@@ -15,6 +15,7 @@ import { fakeTimers, render } from "../../../test/render";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { makeThreadFixture } from "../../test-fixtures";
 import { SortableThreadRow, type SidebarProviderEntry } from "./SidebarThreadRow";
+import { resolveSidebarRowLayout } from "./sidebarRowLayout";
 
 vi.mock("../../state/session", { spy: true });
 
@@ -76,6 +77,7 @@ function rowProps(overrides: Partial<RowProps>): RowProps {
     contextDrag: false,
     thread,
     variant: "child",
+    layout: resolveSidebarRowLayout({}),
     variantAction: "settle",
     settlementSupported: false,
     snoozeSupported: false,
@@ -212,9 +214,8 @@ describe("sidebar child row", () => {
       const row = screen.container.querySelector<HTMLElement>("[data-sidebar-row]")!;
       expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
       expect(label.element().scrollWidth).toBeGreaterThan(label.element().clientWidth);
-      // The environment is the meta line's flexible span; before the fix it shrank to 0px.
-      const environment = label.element().closest("div")!.querySelector(":scope > span.flex-1")!;
-      expect(environment.textContent).toContain("Codespace voix");
+      // The environment shares the line with the model; before the fix it shrank to 0px.
+      const environment = screen.getByText("Codespace voix").element();
       expect(environment.getBoundingClientRect().width).toBeGreaterThan(40);
     },
   );
