@@ -41,7 +41,7 @@ class ReleaseNotesTest(unittest.TestCase):
 
     def test_a_rejected_translation_points_to_the_changelog_instead_of_blocking(self):
         self.assertEqual(
-            notes.translated_highlights('["Choisissez une note interne."][end of text]', 1),
+            notes.translated_highlights('["keep the internal note"][end of text]', 1),
             notes.UNTRANSLATED,
         )
         self.assertEqual(notes.translated_highlights("not json", 1), notes.UNTRANSLATED)
@@ -56,6 +56,17 @@ class ReleaseNotesTest(unittest.TestCase):
                 '["Vous pouvez copier un tableau en image.", "Les fichiers keep their names."]', 2
             ),
             "- Vous pouvez copier un tableau en image.",
+        )
+
+    def test_keeps_the_verb_first_lines_build_55_dropped(self):
+        self.assertEqual(
+            notes.translated_highlights(
+                '["ignorer la notification de surcharge depuis la barre latérale", '
+                '"t3_thread_import ramène une conversation", '
+                '"supporter --github-token dans t3 update"][end of text]',
+                3,
+            ),
+            "- Ignorer la notification de surcharge depuis la barre latérale.",
         )
 
     def test_translation_sources_have_no_commit_wrapper_or_example(self):
