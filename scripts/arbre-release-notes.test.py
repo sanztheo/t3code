@@ -69,6 +69,17 @@ class ReleaseNotesTest(unittest.TestCase):
             "- Ignorer la notification de surcharge depuis la barre latérale.",
         )
 
+    def test_rejects_the_english_and_imperative_lines_build_56_published(self):
+        for line in [
+            "Single-file test runs only set up the file's own project.",
+            "Gardez les détails du modèle d'utilisation sur la même fenêtre.",
+            "Vérifiez la signature complète gzip avant d'ouvrir une archive.",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(notes.valid_highlight(line))
+        self.assertTrue(notes.valid_highlight("Les heures d'utilisation restent distinctes."))
+        self.assertFalse(notes.desktop_subject("perf(test): single-file test runs (#45941)"))
+
     def test_translation_sources_have_no_commit_wrapper_or_example(self):
         self.assertEqual(
             notes.translation_sources(["fix(web): keep numbered lists (#44318)"], ""),
