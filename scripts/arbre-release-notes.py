@@ -172,13 +172,20 @@ def valid_highlight(line):
     return (
         isinstance(line, str)
         and 10 <= len(line) <= 220
-        and not re.search(r"[\r\n<>`{}]|https?://|\b[0-9a-f]{7,40}\b|#\d+|(?:upstream-main|arbre):", line)
-        and re.match(r"(?:(?:Vous|Le|La|Les|Un|Une|Des)\s|L[’'])", line) is not None
+        # Underscores and double dashes mark tool, field or flag names, not user-facing words.
+        and not re.search(r"[\r\n<>`{}_]|--|https?://|\b[0-9a-f]{7,40}\b|#\d+|(?:upstream-main|arbre):", line)
+        # The pinned model often starts with a verb ("ignorer la notification…"), so any word does.
+        and re.match(r"[^\W\d_]", line) is not None
         and not re.search(
             r"\b(?:fix|feat|chore|refactor|keep|keeps|with|after|before|when|preserve)\b",
             line, re.IGNORECASE,
         )
     )
+
+
+def sentence(line):
+    line = line.strip()
+    return line[:1].upper() + line[1:] + ("" if line.endswith((".", "!", "?")) else ".")
 
 
 def format_highlights(highlights, expected_count):
@@ -192,7 +199,7 @@ def format_highlights(highlights, expected_count):
         raise ValueError("The generated highlights have an invalid update-note format")
     # One malformed line used to discard the whole note; each line translates one source, so the
     # others stay accurate on their own and the folded changelog still lists the dropped change.
-    kept = [line.strip() for line in highlights if valid_highlight(line)]
+    kept = [sentence(line) for line in highlights if valid_highlight(line)]
     for line in highlights:
         if not valid_highlight(line):
             print(f"::notice::Dropped a release-note line: {json.dumps(line, ensure_ascii=False)}", file=sys.stderr)
