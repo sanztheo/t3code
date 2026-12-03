@@ -703,8 +703,9 @@ describe("sidebar settle and advance", () => {
     });
     const row = (ref: ScopedThreadRef) =>
       screen.container.querySelector(`[data-sidebar-row="${scopedThreadKey(ref)}"]`);
-    expect(row(parentRef)).toHaveAttribute("aria-current", "page");
-    expect(row(childRef)).toBeNull();
+    // The open child keeps its own row under its parent; settling still advances past the parent.
+    expect(row(childRef)).toHaveAttribute("aria-current", "page");
+    expect(row(parentRef)).not.toHaveAttribute("aria-current", "page");
 
     await act(() => expect(settleAndAdvance(childRef)).toBe(true));
 
