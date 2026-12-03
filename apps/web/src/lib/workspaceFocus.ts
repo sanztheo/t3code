@@ -402,7 +402,10 @@ export function createWorkspaceFocusController(doc: Document) {
   const schedule = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
-      if (pending && focus(pending.area, pending.restore, pending.selector, false, pending.focusKey))
+      if (
+        pending &&
+        focus(pending.area, pending.restore, pending.selector, false, pending.focusKey)
+      )
         cancelRequest();
     });
   };
