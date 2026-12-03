@@ -24367,5 +24367,55 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]]
+  "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]],
+  "2339dc7cd587308f": "Collapse child threads",
+  "2184c647b18465b5": "Expand child threads",
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " child"],
+        "other": [["count"], " children"]
+      }
+    ]
+  ],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "4e2074d00b32859a": [["share"], " cache reads"],
+  "c9b69a1ffc249075": "This chat",
+  "0efd8794a03d40c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " delegated thread"],
+        "other": [["count"], " delegated threads"]
+      }
+    ]
+  ],
+  "586d89e0be77a98c": "Untitled conversation",
+  "f4ce157d6c446534": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " in ", ["count"], " thread"],
+        "other": [["tokens"], " in ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "25e451e31628e9de": "Delegated",
+  "21d30bea8c20628d": "Conversations could not be read.",
+  "5972b33c27e95001": [["tokens"], " tokens so far"],
+  "584a1023bdbd0dfd": "Definition",
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " step"],
+        "other": [["count"], " steps"]
+      }
+    ]
+  ]
 }
