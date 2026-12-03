@@ -21470,5 +21470,51 @@
   "b04d07a7e53f477b": "用于转写你的听写内容的 OpenRouter 模型。",
   "e7099a2abf7a2773": "tts 文字转语音 朗读 语音 播放 Grok OpenRouter ElevenLabs",
   "9cbfb8fc9be6b579": ["正在监视拉取请求 ", ["references"]],
-  "8aa9ad39cfb09049": "中继正在限制来自此环境的智能体活动更新。"
+  "8aa9ad39cfb09049": "中继正在限制来自此环境的智能体活动更新。",
+  "2339dc7cd587308f": "折叠子会话",
+  "2184c647b18465b5": "展开子会话",
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个子会话"]
+      }
+    ]
+  ],
+  "c777dcec7fc957e8": [["tokens"], " 个 token"],
+  "4e2074d00b32859a": ["缓存读取 ", ["share"]],
+  "c9b69a1ffc249075": "此聊天",
+  "0efd8794a03d40c9": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个委派会话"]
+      }
+    ]
+  ],
+  "586d89e0be77a98c": "未命名对话",
+  "f4ce157d6c446534": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个会话共 ", ["tokens"]]
+      }
+    ]
+  ],
+  "25e451e31628e9de": "已委派",
+  "21d30bea8c20628d": "无法读取对话。",
+  "5972b33c27e95001": ["目前 ", ["tokens"], " 个 token"],
+  "584a1023bdbd0dfd": "定义",
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个步骤"]
+      }
+    ]
+  ]
 }

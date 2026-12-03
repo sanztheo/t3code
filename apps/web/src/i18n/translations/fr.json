@@ -23139,5 +23139,55 @@
   "b04d07a7e53f477b": "Le modèle OpenRouter qui transcrit votre dictée.",
   "e7099a2abf7a2773": "tts synthèse vocale parler lecture à voix haute voix lecture Grok OpenRouter ElevenLabs",
   "9cbfb8fc9be6b579": ["Suivi des demandes de fusion ", ["references"]],
-  "8aa9ad39cfb09049": "Le relais limite les mises à jour d'activité de l'agent provenant de cet environnement."
+  "8aa9ad39cfb09049": "Le relais limite les mises à jour d'activité de l'agent provenant de cet environnement.",
+  "2339dc7cd587308f": "Replier les fils enfants",
+  "2184c647b18465b5": "Déplier les fils enfants",
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " enfant"],
+        "other": [["count"], " enfants"]
+      }
+    ]
+  ],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "4e2074d00b32859a": [["share"], " lus depuis le cache"],
+  "c9b69a1ffc249075": "Cette conversation",
+  "0efd8794a03d40c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil délégué"],
+        "other": [["count"], " fils délégués"]
+      }
+    ]
+  ],
+  "586d89e0be77a98c": "Conversation sans titre",
+  "f4ce157d6c446534": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " dans ", ["count"], " fil"],
+        "other": [["tokens"], " dans ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "25e451e31628e9de": "Délégué",
+  "21d30bea8c20628d": "Impossible de lire les conversations.",
+  "5972b33c27e95001": [["tokens"], " tokens jusqu’ici"],
+  "584a1023bdbd0dfd": "Définition",
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " étape"],
+        "other": [["count"], " étapes"]
+      }
+    ]
+  ]
 }

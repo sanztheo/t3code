@@ -22877,5 +22877,55 @@
   "b04d07a7e53f477b": "OpenRouter-modellen som transkriberar din diktering.",
   "e7099a2abf7a2773": "tts text till tal uppläsning läs upp röst uppspelning Grok OpenRouter ElevenLabs",
   "9cbfb8fc9be6b579": ["Bevakar pull requests ", ["references"]],
-  "8aa9ad39cfb09049": "Reläet begränsar uppdateringar av agentaktivitet från den här miljön."
+  "8aa9ad39cfb09049": "Reläet begränsar uppdateringar av agentaktivitet från den här miljön.",
+  "2339dc7cd587308f": "Fäll ihop undertrådar",
+  "2184c647b18465b5": "Fäll ut undertrådar",
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " undertråd"],
+        "other": [["count"], " undertrådar"]
+      }
+    ]
+  ],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "4e2074d00b32859a": [["share"], " lästa från cache"],
+  "c9b69a1ffc249075": "Den här chatten",
+  "0efd8794a03d40c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " delegerad tråd"],
+        "other": [["count"], " delegerade trådar"]
+      }
+    ]
+  ],
+  "586d89e0be77a98c": "Namnlös konversation",
+  "f4ce157d6c446534": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " i ", ["count"], " tråd"],
+        "other": [["tokens"], " i ", ["count"], " trådar"]
+      }
+    ]
+  ],
+  "25e451e31628e9de": "Delegerat",
+  "21d30bea8c20628d": "Konversationerna kunde inte läsas.",
+  "5972b33c27e95001": [["tokens"], " tokens hittills"],
+  "584a1023bdbd0dfd": "Definition",
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " steg"],
+        "other": [["count"], " steg"]
+      }
+    ]
+  ]
 }
