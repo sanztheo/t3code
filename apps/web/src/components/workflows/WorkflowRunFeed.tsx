@@ -510,84 +510,15 @@ export function WorkflowRunFeed({
               className="block cursor-pointer text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
               onClick={() => onSelect(parent.runId)}
             >
-              <ArrowLeftIcon />
-              <T context="noun, the list of workflow runs">Runs</T>
-            </Button>
-            {parent === null ? null : (
-              <button
-                type="button"
-                className="block cursor-pointer text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                onClick={() => onSelect(parent.runId)}
-              >
-                <T>
-                  Part of <Var>{parent.title}</Var>
-                </T>
-              </button>
-            )}
-            <div className="flex items-center gap-2">
-              <h2 className="min-w-0 flex-1 text-base font-semibold break-words">{run.title}</h2>
-              <WorkflowStateWord node={node} />
-              {ended ? null : (
-                <Button
-                  size="xs"
-                  variant="ghost-destructive"
-                  disabled={busy || !canCancel}
-                  title={gt("Cancel run")}
-                  onClick={() => void cancelRun()}
-                >
-                  <SquareIcon className="size-2.5 fill-current" />
-                  {gt("Stop")}
-                </Button>
-              )}
-            </div>
-            <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-              <WorkflowChip name={run.workflow} />
-              <span>{run.workflow}</span>
-              <span aria-hidden>·</span>
-              <span>
-                <T>
-                  started{" "}
-                  <Var>
-                    <RelativeLabel value={run.startedAt} />
-                  </Var>
-                </T>
-              </span>
-              {run.status === "paused" ? null : (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>
-                    {ended
-                      ? gt("took {duration}", { duration: formatDuration(ranMs, m) })
-                      : gt("{duration} so far", { duration: formatDuration(ranMs, m) })}
-                  </span>
-                </>
-              )}
-              {runTokens === undefined ? null : (
-                <>
-                  <span aria-hidden>·</span>
-                  {/* A run that ends on an agent has no end card, so the split by model lives here. */}
-                  <Popover>
-                    <PopoverTrigger openOnHover render={<InlineButton tone="muted" />}>
-                      <span className="tabular-nums">
-                        {ended
-                          ? gt("{tokens} tokens", { tokens: formatTokens(runTokens.total) })
-                          : gt("{tokens} tokens so far", { tokens: formatTokens(runTokens.total) })}
-                      </span>
-                    </PopoverTrigger>
-                    <PopoverPopup side="bottom" className="w-72">
-                      <RunTokensFacts tokens={runTokens} />
-                    </PopoverPopup>
-                  </Popover>
-                </>
-              )}
-              {run.retired ? (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>
-                    <T>its version is no longer registered</T>
-                  </span>
-                </>
-              ) : null}
+              <T>
+                Part of <Var>{parent.title}</Var>
+              </T>
+            </button>
+          )}
+          <div className="flex items-center gap-2">
+            <h2 className="min-w-0 flex-1 text-base font-semibold break-words">{run.title}</h2>
+            <WorkflowStateWord node={node} />
+            {ended ? null : (
               <Button
                 size="xs"
                 variant="ghost-destructive"
@@ -598,15 +529,6 @@ export function WorkflowRunFeed({
                 <SquareIcon className="size-2.5 fill-current" />
                 {gt`Stop`}
               </Button>
-            </p>
-            {references.length === 0 ? null : (
-              <ul aria-label={gt("What the run touched")} className="flex flex-wrap gap-1.5 pt-1.5">
-                {references.map((reference) => (
-                  <li key={`${reference.kind}:${reference.key}`} className="min-w-0">
-                    {chip(reference, reference.title !== "" && run.title.includes(reference.title))}
-                  </li>
-                ))}
-              </ul>
             )}
           </div>
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
@@ -1599,13 +1521,11 @@ function RunTokensFacts({
     <div className={className}>
       <div className="flex items-baseline gap-2 text-sm">
         <span className="min-w-0 flex-1 font-semibold tabular-nums">
-          {gt("{tokens} tokens", { tokens: formatTokens(tokens.total) })}
+          {gt`${{ tokens: formatTokens(tokens.total) }} tokens`}
         </span>
         {tokens.cachedTokens > 0 ? (
           <span className="shrink-0 text-xs text-muted-foreground">
-            {gt("{share} cache reads", {
-              share: formatPercent(tokens.cachedTokens / tokens.total, 0),
-            })}
+            {gt`${{ share: formatPercent(tokens.cachedTokens / tokens.total, 0) }} cache reads`}
           </span>
         ) : null}
       </div>
@@ -1614,9 +1534,10 @@ function RunTokensFacts({
           <div key={row.model} className="contents">
             <dt className="truncate text-muted-foreground">
               {formatModelSlugName(row.model)} ·{" "}
-              {gt("{count, plural, one {{count} step} other {{count} steps}}", {
-                count: row.steps,
-              })}
+              {gt`${plural(
+                { count: row.steps },
+                { one: gtPart`${{ count: row.steps }} step`, other: gtPart`${{ count: row.steps }} steps` },
+              )}`}
             </dt>
             <dd className="text-right tabular-nums">{formatTokens(row.tokens)}</dd>
           </div>
@@ -1918,7 +1839,7 @@ function WorkflowAgentCard({
     shell === null ? null : formatModelSlugName(shell.modelSelection.model),
     liveWord,
     length,
-    spent === undefined ? null : gt("{tokens} tokens", { tokens: formatTokens(spent) }),
+    spent === undefined ? null : gt`${{ tokens: formatTokens(spent) }} tokens`,
     beat.attempts > 1 ? nthTry(beat.attempts, m) : null,
     elsewhere ? gt`on ${{ environment: threadOpen.label ?? threadEnvironmentId }}` : null,
   ]

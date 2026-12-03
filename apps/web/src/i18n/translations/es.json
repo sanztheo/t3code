@@ -22236,5 +22236,55 @@
   "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
   "6837963e9a802a65": "Carpeta actual",
   "cf13d3cec58613fb": "Sin proyecto",
-  "dbdefddd97dbdbac": "Mover hilo"
+  "dbdefddd97dbdbac": "Mover hilo",
+  "2339dc7cd587308f": "Contraer hilos secundarios",
+  "2184c647b18465b5": "Expandir hilos secundarios",
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo secundario"],
+        "other": [["count"], " hilos secundarios"]
+      }
+    ]
+  ],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "4e2074d00b32859a": [["share"], " leído de caché"],
+  "c9b69a1ffc249075": "Este chat",
+  "0efd8794a03d40c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo delegado"],
+        "other": [["count"], " hilos delegados"]
+      }
+    ]
+  ],
+  "586d89e0be77a98c": "Conversación sin título",
+  "f4ce157d6c446534": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " en ", ["count"], " hilo"],
+        "other": [["tokens"], " en ", ["count"], " hilos"]
+      }
+    ]
+  ],
+  "25e451e31628e9de": "Delegado",
+  "21d30bea8c20628d": "No se pudieron leer las conversaciones.",
+  "5972b33c27e95001": [["tokens"], " tokens hasta ahora"],
+  "584a1023bdbd0dfd": "Definición",
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " paso"],
+        "other": [["count"], " pasos"]
+      }
+    ]
+  ]
 }

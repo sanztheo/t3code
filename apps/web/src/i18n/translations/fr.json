@@ -22345,5 +22345,55 @@
   "9ed416604a3e6a5f": "L’historique de la conversation est conservé. Les fichiers restent dans leur dossier actuel.",
   "6837963e9a802a65": "Dossier actuel",
   "cf13d3cec58613fb": "Aucun projet",
-  "dbdefddd97dbdbac": "Déplacer le fil"
+  "dbdefddd97dbdbac": "Déplacer le fil",
+  "2339dc7cd587308f": "Replier les fils enfants",
+  "2184c647b18465b5": "Déplier les fils enfants",
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " enfant"],
+        "other": [["count"], " enfants"]
+      }
+    ]
+  ],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "4e2074d00b32859a": [["share"], " lus depuis le cache"],
+  "c9b69a1ffc249075": "Cette conversation",
+  "0efd8794a03d40c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil délégué"],
+        "other": [["count"], " fils délégués"]
+      }
+    ]
+  ],
+  "586d89e0be77a98c": "Conversation sans titre",
+  "f4ce157d6c446534": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " dans ", ["count"], " fil"],
+        "other": [["tokens"], " dans ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "25e451e31628e9de": "Délégué",
+  "21d30bea8c20628d": "Impossible de lire les conversations.",
+  "5972b33c27e95001": [["tokens"], " tokens jusqu’ici"],
+  "584a1023bdbd0dfd": "Définition",
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " étape"],
+        "other": [["count"], " étapes"]
+      }
+    ]
+  ]
 }
