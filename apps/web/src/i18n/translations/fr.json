@@ -23282,5 +23282,55 @@
   "56a3cb02e961194c": "Aucun sous-agent pour le moment",
   "1108860eb12b1a2c": "Ouvrir proactivement les panneaux des sous-agents, des pull requests et des modifications",
   "5343a6d5a58c9fee": "Ouvre d’abord les sous-agents actifs et les pull requests associées. Sinon, ouvre Modifications pour des changements touchant au moins 3 fichiers ou 50 lignes.",
-  "03f05e395eb0ecad": "proactif ouvrir automatiquement sous-agents agents diff pull request pr panneau de droite agent fin"
+  "03f05e395eb0ecad": "proactif ouvrir automatiquement sous-agents agents diff pull request pr panneau de droite agent fin",
+  "2339dc7cd587308f": "Replier les fils enfants",
+  "2184c647b18465b5": "Déplier les fils enfants",
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " enfant"],
+        "other": [["count"], " enfants"]
+      }
+    ]
+  ],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "4e2074d00b32859a": [["share"], " lus depuis le cache"],
+  "c9b69a1ffc249075": "Cette conversation",
+  "0efd8794a03d40c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil délégué"],
+        "other": [["count"], " fils délégués"]
+      }
+    ]
+  ],
+  "586d89e0be77a98c": "Conversation sans titre",
+  "f4ce157d6c446534": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " dans ", ["count"], " fil"],
+        "other": [["tokens"], " dans ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "25e451e31628e9de": "Délégué",
+  "21d30bea8c20628d": "Impossible de lire les conversations.",
+  "5972b33c27e95001": [["tokens"], " tokens jusqu’ici"],
+  "584a1023bdbd0dfd": "Définition",
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " étape"],
+        "other": [["count"], " étapes"]
+      }
+    ]
+  ]
 }

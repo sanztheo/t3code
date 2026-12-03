@@ -23183,5 +23183,55 @@
   "56a3cb02e961194c": "Nenhum subagente ainda",
   "1108860eb12b1a2c": "Abrir os painéis de subagentes, pull requests e alterações proativamente",
   "5343a6d5a58c9fee": "Abre primeiro os subagentes ativos e os pull requests vinculados. Caso contrário, abre Alterações para edições em pelo menos 3 arquivos ou 50 linhas.",
-  "03f05e395eb0ecad": "proativo abrir automaticamente subagentes agentes diff pull request pr painel direito agente conclusão"
+  "03f05e395eb0ecad": "proativo abrir automaticamente subagentes agentes diff pull request pr painel direito agente conclusão",
+  "2339dc7cd587308f": "Recolher threads filhas",
+  "2184c647b18465b5": "Expandir threads filhas",
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread filha"],
+        "other": [["count"], " threads filhas"]
+      }
+    ]
+  ],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "4e2074d00b32859a": [["share"], " lido do cache"],
+  "c9b69a1ffc249075": "Este chat",
+  "0efd8794a03d40c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread delegada"],
+        "other": [["count"], " threads delegadas"]
+      }
+    ]
+  ],
+  "586d89e0be77a98c": "Conversa sem título",
+  "f4ce157d6c446534": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " em ", ["count"], " thread"],
+        "other": [["tokens"], " em ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "25e451e31628e9de": "Delegado",
+  "21d30bea8c20628d": "Não foi possível ler as conversas.",
+  "5972b33c27e95001": [["tokens"], " tokens até agora"],
+  "584a1023bdbd0dfd": "Definição",
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " etapa"],
+        "other": [["count"], " etapas"]
+      }
+    ]
+  ]
 }

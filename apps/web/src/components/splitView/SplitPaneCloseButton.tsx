@@ -21,7 +21,7 @@ export function SplitPaneCloseButton({ onClose }: { readonly onClose: () => void
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={gt("Close pane")}
+            aria-label={gt`Close pane`}
             // A press here closes the pane without making it active first.
             data-split-pane-close=""
             className="ml-1 shrink-0 [-webkit-app-region:no-drag]"
@@ -31,7 +31,7 @@ export function SplitPaneCloseButton({ onClose }: { readonly onClose: () => void
       >
         <XIcon className="size-4" />
       </TooltipTrigger>
-      <TooltipPopup side="bottom">{gt("Close pane")}</TooltipPopup>
+      <TooltipPopup side="bottom">{gt`Close pane`}</TooltipPopup>
     </Tooltip>
   );
 }
