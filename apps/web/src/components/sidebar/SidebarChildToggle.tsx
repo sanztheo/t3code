@@ -1,5 +1,5 @@
 import { ChevronDownIcon } from "lucide-react";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 
 import { cn } from "~/lib/utils";
@@ -24,7 +24,7 @@ export function SidebarChildToggle(props: {
       <button
         type="button"
         aria-expanded={props.expanded}
-        aria-label={props.expanded ? gt("Collapse child threads") : gt("Expand child threads")}
+        aria-label={props.expanded ? gt`Collapse child threads` : gt`Expand child threads`}
         onClick={(event) => {
           event.preventDefault();
           keepFromRow(event);
@@ -47,9 +47,13 @@ export function SidebarChildToggle(props: {
           data-testid="sidebar-child-chip"
           className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sidebar-border px-1.5 text-xs tabular-nums text-secondary-label"
         >
-          {gt("{count, plural, one {{count} child} other {{count} children}}", {
-            count: props.count,
-          })}
+          {gt`${plural(
+            { count: props.count },
+            {
+              one: part`${{ count: props.count }} child`,
+              other: part`${{ count: props.count }} children`,
+            },
+          )}`}
           {props.anyWorking ? (
             <TopStatusIcon icon="working" className="size-3 text-info-foreground" />
           ) : null}
