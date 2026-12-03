@@ -57,7 +57,7 @@ function SplitPane(
       {...splitPaneTargetProps(rect.threadKey)}
       {...{ [SPLIT_GROUP_PANE_ATTRIBUTE]: "" }}
       data-active={active}
-      aria-label={gt("Split pane")}
+      aria-label={gt`Split pane`}
       className={cn(
         "absolute flex min-h-0 min-w-0 flex-col overflow-hidden border-border",
         rect.left > 0 && "border-l",
