@@ -23448,5 +23448,55 @@
   "4b0d04596075e4c8": "Every repository uses the default account. Add an override to use another login for one owner or repository.",
   "1c62629150f90c20": "All of this owner's repositories",
   "d474542c17ada902": "Add override",
-  "8077d6efcae6cf94": "Loading issues"
+  "8077d6efcae6cf94": "Loading issues",
+  "2339dc7cd587308f": "Collapse child threads",
+  "2184c647b18465b5": "Expand child threads",
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " child"],
+        "other": [["count"], " children"]
+      }
+    ]
+  ],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "4e2074d00b32859a": [["share"], " cache reads"],
+  "c9b69a1ffc249075": "This chat",
+  "0efd8794a03d40c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " delegated thread"],
+        "other": [["count"], " delegated threads"]
+      }
+    ]
+  ],
+  "586d89e0be77a98c": "Untitled conversation",
+  "f4ce157d6c446534": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " in ", ["count"], " thread"],
+        "other": [["tokens"], " in ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "25e451e31628e9de": "Delegated",
+  "21d30bea8c20628d": "Conversations could not be read.",
+  "5972b33c27e95001": [["tokens"], " tokens so far"],
+  "584a1023bdbd0dfd": "Definition",
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " step"],
+        "other": [["count"], " steps"]
+      }
+    ]
+  ]
 }
