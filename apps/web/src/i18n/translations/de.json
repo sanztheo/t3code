@@ -13170,6 +13170,56 @@
   "8d4eca3355d9ff35": ["Offline und daher nicht angezeigt: ", ["environments"]],
   "bac62ec12d456c64": "Mit jeder Sitzung starten",
   "18865b1ff5d8d40d": "Sonst starten Agenten ihn, sobald sie zum ersten Mal eines seiner Tools nutzen. Schalte das für Server ein, die Dateien überwachen oder einen Port öffnen.",
+  "2339dc7cd587308f": "Untergeordnete Threads einklappen",
+  "2184c647b18465b5": "Untergeordnete Threads ausklappen",
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " untergeordneter Thread"],
+        "other": [["count"], " untergeordnete Threads"]
+      }
+    ]
+  ],
+  "c777dcec7fc957e8": [["tokens"], " Tokens"],
+  "4e2074d00b32859a": [["share"], " aus dem Cache gelesen"],
+  "c9b69a1ffc249075": "Dieser Chat",
+  "0efd8794a03d40c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " delegierter Thread"],
+        "other": [["count"], " delegierte Threads"]
+      }
+    ]
+  ],
+  "586d89e0be77a98c": "Unbenannte Unterhaltung",
+  "f4ce157d6c446534": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " in ", ["count"], " Thread"],
+        "other": [["tokens"], " in ", ["count"], " Threads"]
+      }
+    ]
+  ],
+  "25e451e31628e9de": "Delegiert",
+  "21d30bea8c20628d": "Unterhaltungen konnten nicht gelesen werden.",
+  "5972b33c27e95001": ["Bisher ", ["tokens"], " Tokens"],
+  "584a1023bdbd0dfd": "Definition",
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Schritt"],
+        "other": [["count"], " Schritte"]
+      }
+    ]
+  ],
   "9fe2138f65f17c92": "Benutzerdefiniert",
   "e72c1b0a9ef2ff0c": "Voll",
   "327e882f6ded4e7d": "Dieser Kopplungslink wurde verwendet, widerrufen oder ist abgelaufen.",

@@ -12656,6 +12656,56 @@
   "8d4eca3355d9ff35": ["Visas inte eftersom de är offline: ", ["environments"]],
   "bac62ec12d456c64": "Starta med varje session",
   "18865b1ff5d8d40d": "Annars startar agenterna den första gången de använder ett av dess verktyg. Slå på det för en server som bevakar filer eller öppnar en port.",
+  "2339dc7cd587308f": "Fäll ihop undertrådar",
+  "2184c647b18465b5": "Fäll ut undertrådar",
+  "8501e93faa145ee7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " undertråd"],
+        "other": [["count"], " undertrådar"]
+      }
+    ]
+  ],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "4e2074d00b32859a": [["share"], " lästa från cache"],
+  "c9b69a1ffc249075": "Den här chatten",
+  "0efd8794a03d40c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " delegerad tråd"],
+        "other": [["count"], " delegerade trådar"]
+      }
+    ]
+  ],
+  "586d89e0be77a98c": "Namnlös konversation",
+  "f4ce157d6c446534": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " i ", ["count"], " tråd"],
+        "other": [["tokens"], " i ", ["count"], " trådar"]
+      }
+    ]
+  ],
+  "25e451e31628e9de": "Delegerat",
+  "21d30bea8c20628d": "Konversationerna kunde inte läsas.",
+  "5972b33c27e95001": [["tokens"], " tokens hittills"],
+  "584a1023bdbd0dfd": "Definition",
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " steg"],
+        "other": [["count"], " steg"]
+      }
+    ]
+  ],
   "9fe2138f65f17c92": "Anpassade",
   "e72c1b0a9ef2ff0c": "Fullständiga",
   "327e882f6ded4e7d": "Den här parkopplingslänken har använts, återkallats eller gått ut.",
