@@ -1,7 +1,7 @@
 import type { OrchestrationV2ThreadTokenTotals } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { formatPercent, formatTokens } from "@t3tools/shared/usageFormat";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 
 import { cn } from "../../lib/utils";
 
@@ -48,11 +48,11 @@ export function ThreadTokenTotalsFacts({
     <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2 pl-0.5 text-xs">
       <div className="flex items-baseline gap-2">
         <span className="min-w-0 flex-1 font-medium text-foreground tabular-nums">
-          {gt("{tokens} tokens", { tokens: formatTokens(total) })}
+          {gt`${{ tokens: formatTokens(total) }} tokens`}
         </span>
         {totals.cachedTokens > 0 ? (
           <span className="shrink-0 text-muted-foreground">
-            {gt("{share} cache reads", { share: formatPercent(totals.cachedTokens / total, 0) })}
+            {gt`${{ share: formatPercent(totals.cachedTokens / total, 0) }} cache reads`}
           </span>
         ) : null}
       </div>
@@ -67,16 +67,19 @@ export function ThreadTokenTotalsFacts({
           </div>
           <div className="flex gap-2 text-foreground/75">
             <span className="min-w-0 flex-1 truncate">
-              {gt("This chat", { $context: "the tokens a conversation spent itself" })}
+              {gt({ context: "the tokens a conversation spent itself" })`This chat`}
             </span>
             <span className="tabular-nums">{formatTokens(totals.selfTokens)}</span>
           </div>
           <div className="flex gap-2 text-foreground/75">
             <span className="min-w-0 flex-1 truncate">
-              {gt(
-                "{count, plural, one {{count} delegated thread} other {{count} delegated threads}}",
+              {gt`${plural(
                 { count: totals.delegatedThreads },
-              )}
+                {
+                  one: part`${{ count: totals.delegatedThreads }} delegated thread`,
+                  other: part`${{ count: totals.delegatedThreads }} delegated threads`,
+                },
+              )}`}
             </span>
             <span className="tabular-nums">{formatTokens(totals.delegatedTokens)}</span>
           </div>
