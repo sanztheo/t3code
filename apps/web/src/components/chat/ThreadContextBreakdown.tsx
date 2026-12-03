@@ -208,11 +208,11 @@ export function ThreadContextBreakdownPanel({
   const failure = query.failure as ThreadContextBreakdownError | null;
   const stopped = failure?.reason === "session-stopped";
   const notice = stopped
-    ? gt("Send a message to see the breakdown")
+    ? gt`Send a message to see the breakdown`
     : query.error !== null
-      ? gt("Couldn't load the breakdown")
+      ? gt`Couldn't load the breakdown`
       : breakdown === null
-        ? gt("Loading…")
+        ? gt`Loading…`
         : null;
   return (
     <>

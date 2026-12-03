@@ -10,7 +10,7 @@ import { formatTokens } from "@t3tools/shared/usageFormat";
 import { Link } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 
 import { serverEnvironment } from "../../state/server";
 import { Skeleton } from "../ui/skeleton";
@@ -120,7 +120,7 @@ export function UsageConversations({
                     }}
                     className="block truncate text-foreground outline-none after:absolute after:inset-0"
                   >
-                    {conversation.title.trim() || gt("Untitled conversation")}
+                    {conversation.title.trim() || gt`Untitled conversation`}
                   </Link>
                   {/* Grey is what the conversation spent itself, amber what its delegates spent. */}
                   <div
@@ -142,13 +142,13 @@ export function UsageConversations({
                 </td>
                 <td className="hidden py-2.5 pl-6 sm:table-cell">
                   {conversation.delegatedThreads > 0
-                    ? gt(
-                        "{count, plural, one {{tokens} in {count} thread} other {{tokens} in {count} threads}}",
+                    ? gt`${plural(
+                        { count: conversation.delegatedThreads },
                         {
-                          count: conversation.delegatedThreads,
-                          tokens: formatTokens(conversation.delegatedTokens),
+                          one: part`${{ tokens: formatTokens(conversation.delegatedTokens) }} in ${{ count: conversation.delegatedThreads }} thread`,
+                          other: part`${{ tokens: formatTokens(conversation.delegatedTokens) }} in ${{ count: conversation.delegatedThreads }} threads`,
                         },
-                      )
+                      )}`
                     : ""}
                 </td>
                 <td className="py-2.5 pr-2 pl-6 text-foreground">{formatTokens(total)}</td>
