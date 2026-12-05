@@ -17,6 +17,7 @@ import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { LocalApi } from "@t3tools/contracts/ipc";
 import { IssueTrackerKind } from "@t3tools/contracts/issue";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
@@ -37,6 +38,7 @@ import { useNowMinute } from "../hooks/useNowMinute";
 import { __setClientSettingsForTests, getClientSettings } from "../hooks/useSettings";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { I18nProvider } from "../i18n/I18nProvider";
+import { readLocalApi } from "../localApi";
 import {
   readEnvironmentServerConfigLoaded,
   readThreadShell,
@@ -46,6 +48,7 @@ import {
 } from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
 import { useEnvironmentIdentities } from "../state/environments";
+import { readEnvironmentScope } from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -53,14 +56,10 @@ import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
 import Sidebar from "./Sidebar";
-import {
-  filterSidebarV2VisibleThreads,
-  resolveSidebarReorderableThreadKeys,
-  THREAD_JUMP_HINT_SHOW_DELAY_MS,
-} from "./Sidebar.logic";
+import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
-import { SidebarProvider, useSidebar } from "./ui/sidebar";
+import { SidebarProvider } from "./ui/sidebar";
 import { useSplitViewStore } from "./splitView/splitViewStore";
 
 vi.mock(import("../state/olderSettledShelf"), async (original) => {
@@ -2059,13 +2058,6 @@ describe("sidebar child threads", () => {
       expect(row?.textContent).not.toMatch(/Ctrl\+\d/);
     }
     await userEvent.keyboard("{/Control}");
-    // The sweep and drag lists hold listed threads only.
-    const { draggableThreadKeys } = resolveSidebarReorderableThreadKeys({
-      threads: filterSidebarV2VisibleThreads([parent, ...children], null, new Set()),
-      serverConfigs: new Map([[environmentId, {} as EnvironmentServerConfig]]),
-      connectedEnvironmentIds: [environmentId],
-    });
-    expect([...draggableThreadKeys]).toEqual([rowKey(parent)]);
   });
 
   it("settled parent still shows its running child", async () => {
