@@ -15,8 +15,12 @@ FOLDED = "<details><summary>Full changelog</summary>"
 NO_CHANGES = "Aucun changement visible dans l’application de bureau."
 UNTRANSLATED = "Les changements de cette version sont listés sur sa page GitHub."
 COMMIT = re.compile(r"^(\w+)(?:\(([^)]+)\))?!?:")
-MOBILE = {"mobile", "android", "ios", "expo"}
-INTERNAL = {"arbre", "build", "ci", "chore", "docs", "refactor", "style", "test"}
+# Scopes that ship outside the desktop app: mobile clients and the marketing site.
+NOT_DESKTOP = {"mobile", "mobile-nitro", "android", "ios", "expo", "marketing", "release"}
+INTERNAL = {
+    "arbre", "build", "ci", "chore", "deps", "docs", "effect-acp", "refactor", "scripts", "style",
+    "task-cache", "test",
+}
 SHA = r"[0-9a-f]{40}"
 
 
@@ -41,7 +45,7 @@ def desktop_subject(subject, *, fork=False):
     if not match:
         return fork
     kind, scopes = match.groups()
-    if scopes and set(re.split(r"\s*,\s*", scopes)) <= MOBILE | INTERNAL | {"release"}:
+    if scopes and set(re.split(r"\s*,\s*", scopes)) <= NOT_DESKTOP | INTERNAL:
         return False
     return kind not in INTERNAL and (fork or kind in {"feat", "fix", "perf", "revert"})
 
