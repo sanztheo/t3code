@@ -103,6 +103,16 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertFalse(notes.desktop_subject("fix(release): repair launch check"))
         self.assertFalse(notes.desktop_subject("feat(mobile): change fonts"))
 
+    def test_skips_other_surfaces_and_internal_packages(self):
+        for subject in (
+            "feat(mobile-nitro): model picker folds older models (#49312)",
+            "feat(marketing): show Muse Code on the homepage (#49127)",
+            "feat(effect-acp): update ACP v1 bindings to schema-v1.35.0 (#46397)",
+            "fix(task-cache): add-writer no longer fails",
+        ):
+            self.assertFalse(notes.desktop_subject(subject), subject)
+        self.assertTrue(notes.desktop_subject("fix(web,mobile): memory warning names the machine first"))
+
 
 if __name__ == "__main__":
     unittest.main()
