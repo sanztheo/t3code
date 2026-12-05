@@ -7,9 +7,8 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
-import { act, render, stubGlobal } from "../../test/render";
+import { act, render } from "../../test/render";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
-import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 
