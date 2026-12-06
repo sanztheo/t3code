@@ -109,6 +109,7 @@ class ReleaseNotesTest(unittest.TestCase):
             "feat(marketing): show Muse Code on the homepage (#49127)",
             "feat(effect-acp): update ACP v1 bindings to schema-v1.35.0 (#46397)",
             "fix(task-cache): add-writer no longer fails",
+            "fix(skills): launch-video staging finds Chrome for Testing builds (#49623)",
         ):
             self.assertFalse(notes.desktop_subject(subject), subject)
         self.assertTrue(notes.desktop_subject("fix(web,mobile): memory warning names the machine first"))
