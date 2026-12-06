@@ -18,8 +18,8 @@ COMMIT = re.compile(r"^(\w+)(?:\(([^)]+)\))?!?:")
 # Scopes that ship outside the desktop app: mobile clients and the marketing site.
 NOT_DESKTOP = {"mobile", "mobile-nitro", "android", "ios", "expo", "marketing", "release"}
 INTERNAL = {
-    "arbre", "build", "ci", "chore", "deps", "docs", "effect-acp", "refactor", "scripts", "style",
-    "task-cache", "test",
+    "arbre", "build", "ci", "chore", "deps", "docs", "effect-acp", "refactor", "scripts", "skills",
+    "style", "task-cache", "test",
 }
 SHA = r"[0-9a-f]{40}"
 
