@@ -104,7 +104,6 @@ export function useShownThreadRenderState(threadRef: ScopedThreadRef) {
   );
   return { shell, renderState, loadFailure };
 }
-}
 
 /**
  * Unkeyed so navigating between server threads reuses one ChatView. Rendered by the `_chat`
