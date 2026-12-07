@@ -10,6 +10,7 @@ import { useGT } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
@@ -107,12 +108,15 @@ function CategoryRow({
   readonly details: ThreadContextDetailGroup | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  const formattingLocale = useFormattingLocale();
   const muted = category.kind !== "used";
   const content = (
     <>
       <span data-swatch className={cn("size-2 shrink-0 rounded-xs", swatchOf(category))} />
       <span className="min-w-0 flex-1 truncate text-start">{category.name}</span>
-      <span className="tabular-nums">{formatContextWindowTokens(category.tokens)}</span>
+      <span className="tabular-nums">
+        {formatContextWindowTokens(category.tokens, formattingLocale)}
+      </span>
       <span className="w-12 text-end tabular-nums">{shareOf(category.tokens, maxTokens)}</span>
     </>
   );
@@ -163,7 +167,9 @@ function CategoryRow({
               {row.note ? (
                 <span className="shrink-0 text-muted-foreground/70">{row.note}</span>
               ) : null}
-              <span className="tabular-nums">{formatContextWindowTokens(row.tokens)}</span>
+              <span className="tabular-nums">
+                {formatContextWindowTokens(row.tokens, formattingLocale)}
+              </span>
             </div>
           ))}
         </div>
