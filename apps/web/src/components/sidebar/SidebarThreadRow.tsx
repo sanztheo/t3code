@@ -681,11 +681,9 @@ export function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; clas
 
 type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
-  // "folder" is a one-line row inside a boring sidebar project folder;
-  // "folder-multiline" adds the card's top and bottom line items under it.
-  // "outline" is a row under a thread group. Its layout holds only what differs in the group.
-  // "child" is a running child nested under its parent: no project line and no
-  // lifecycle of its own (settle, snooze, pin, rename), since it ends with its parent.
+  // "folder" is a one-line row in a project folder; "folder-multiline" adds the card's other lines.
+  // "outline" is a row under a thread group; its layout holds only what differs in the group.
+  // "child" is a running child under its parent: no project line and no lifecycle of its own.
   variant: "card" | "slim" | "folder" | "folder-multiline" | "outline" | "child";
   childConnector?: SidebarChildConnectorShape | undefined;
   /** Outline rows: the group names its model when members use different ones. */
@@ -1659,28 +1657,34 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "issues":
         return issueBadge;
       case "agents":
+        if (variant === "outline")
+          return (
+            // Outline rows name the model after the icon, and only when the group needs it.
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none inline-flex items-center gap-1",
+                props.showsModelName ? "min-w-0" : "shrink-0",
+              )}
+            >
+              {providerIcon}
+              {props.showsModelName ? (
+                <span className="truncate text-secondary-label text-xs">{modelLabel}</span>
+              ) : null}
+              {thread.tokenTotals ? <ThreadTokenTotal totals={thread.tokenTotals} /> : null}
+            </span>
+          );
         return (
-          // A long model name truncates within half the line, so the other items stay readable.
-          // Outline rows name the model after the icon, and only when the group needs it.
-          <span
-            aria-hidden
-            className={cn(
-              "pointer-events-none inline-flex items-center gap-1",
-              variant === "outline"
-                ? props.showsModelName
-                  ? "min-w-0"
-                  : "shrink-0"
-                : "min-w-0 max-w-1/2",
-            )}
-          >
-            {variant === "outline" ? null : (
-              <span className="min-w-0 truncate text-xs text-secondary-label">{modelLabel}</span>
-            )}
-            {providerIcon}
-            {props.showsModelName ? (
-              <span className="truncate text-secondary-label text-xs">{modelLabel}</span>
-            ) : null}
-            {thread.tokenTotals ? <ThreadTokenTotal totals={thread.tokenTotals} /> : null}
+          // The label is a text item of the line, like the branch: it shares only the room the
+          // fixed items leave and truncates, while the icons keep their size.
+          <span aria-hidden className="pointer-events-none contents">
+            <span className="min-w-0 max-w-max basis-0 grow-[100] truncate text-xs text-secondary-label">
+              {modelLabel}
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1">
+              {providerIcon}
+              {thread.tokenTotals ? <ThreadTokenTotal totals={thread.tokenTotals} /> : null}
+            </span>
           </span>
         );
       case "spacer":
