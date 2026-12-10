@@ -1,3 +1,4 @@
+import { groupDifferences } from "@t3tools/client-runtime/state/thread-groups";
 import {
   EnvironmentId,
   ProjectId,
@@ -130,6 +131,63 @@ function renderRow(overrides: Partial<RowProps> = {}, options?: Parameters<typeo
     options,
   );
 }
+
+describe("sidebar thread group", () => {
+  it.each([
+    { provider: "codex", model: "gpt-6.2-astra", siblingModel: "gpt-6.2-astra" },
+    { provider: "claudeAgent", model: "claude-opus-5-5", siblingModel: "claude-sonnet-4-6" },
+  ])("keeps the $provider total beside a long title after hover", async (entry) => {
+    using stack = new DisposableStack();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const container = document.createElement("div");
+    container.style.width = "256px";
+    const modelSelection = {
+      instanceId: ProviderInstanceId.make(entry.provider),
+      model: entry.model,
+    };
+    const thread = {
+      ...makeThreadFixture({ title: "A long thread title ".repeat(8).trim(), modelSelection }),
+      tokenTotals: {
+        selfTokens: 89_500_000,
+        delegatedTokens: 5_040_000,
+        delegatedThreads: 1,
+        cachedTokens: 0,
+        byModel: { unknown: 89_500_000, [entry.model]: 5_040_000 },
+      },
+    };
+    const sibling = { ...thread, modelSelection: { ...modelSelection, model: entry.siblingModel } };
+    const differences = groupDifferences([thread, sibling], (member) => member.projectId);
+    const onSettle = vi.fn();
+    await using screen = await renderRow(
+      {
+        thread,
+        variant: "outline",
+        layout: differences.layout,
+        showsModelName: differences.model,
+        settlementSupported: true,
+        onSettle,
+      },
+      { container },
+    );
+
+    const title = screen.getByText(thread.title, { exact: true });
+    await userEvent.hover(title);
+    await userEvent.click(screen.getByRole("button", { name: "Settle thread", exact: true }));
+    expect(onSettle).toHaveBeenCalledOnce();
+    await userEvent.unhover(screen.getByRole("button", { name: "Settle thread", exact: true }));
+
+    const total = screen.getByText("94.5M", { exact: true }).element();
+    expect(total).toBeVisible();
+    const titleBox = title.element().getBoundingClientRect();
+    const totalBox = total.getBoundingClientRect();
+    expect(title.element().scrollWidth).toBeGreaterThan(title.element().clientWidth);
+    expect(totalBox.left).toBeGreaterThanOrEqual(titleBox.right);
+    expect(totalBox.right).toBeLessThanOrEqual(container.getBoundingClientRect().right);
+  });
+});
 
 describe("sidebar child row", () => {
   it("child row shows title, status, model and provider but no project", async () => {

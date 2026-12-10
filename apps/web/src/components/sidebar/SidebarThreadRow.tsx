@@ -1642,7 +1642,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {props.showsModelName ? (
                 <span className="truncate text-secondary-label text-xs">{modelLabel}</span>
               ) : null}
-              {thread.tokenTotals ? <ThreadTokenTotal totals={thread.tokenTotals} /> : null}
             </span>
           );
         return (
@@ -1920,6 +1919,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </span>
             ) : multiline ? (
               titleLineItems
+            ) : null}
+            {outline && thread.tokenTotals ? (
+              <ThreadTokenTotal totals={thread.tokenTotals} />
             ) : null}
             {pinIndicator}
             {hostPressureIcon}
