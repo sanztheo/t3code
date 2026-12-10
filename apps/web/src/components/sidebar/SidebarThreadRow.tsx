@@ -1743,9 +1743,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "agents":
         if (variant === "outline")
           return (
-            <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">
+            <span
+              aria-hidden
+              className="pointer-events-none inline-flex shrink-0 items-center gap-1"
+            >
               {providerIcon}
-              {thread.tokenTotals ? <ThreadTokenTotal totals={thread.tokenTotals} /> : null}
             </span>
           );
         return (
@@ -2084,6 +2086,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </span>
             ) : multiline ? (
               titleLineItems
+            ) : null}
+            {outline && thread.tokenTotals ? (
+              <ThreadTokenTotal totals={thread.tokenTotals} />
             ) : null}
             {pinIndicator}
             {hostPressureIcon}
