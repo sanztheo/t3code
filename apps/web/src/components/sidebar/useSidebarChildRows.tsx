@@ -26,7 +26,6 @@ const FOLDER_PARENT_CONTENT_INSET_PX = 36;
 const CHILD_MENU_ACTIONS: ReadonlySet<ThreadActionMenuId> = new Set([
   "find",
   "new-thread-on-branch",
-  "filter-by-project",
   "project-settings",
   "mark-unread",
   "share-guest",
