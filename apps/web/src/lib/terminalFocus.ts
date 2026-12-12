@@ -136,17 +136,10 @@ export function focusTerminalOnNavigation(threadRef: ScopedThreadRef, terminalId
   focusTerminal(threadRef, terminalId);
 }
 
-/**
- * Restores composer or terminal focus; explicit terminal navigation takes precedence.
- * `keepFocus` enters the thread without moving the focus, which the user already placed in it.
- */
+/** Restores composer or terminal focus; explicit terminal navigation takes precedence. */
 export function restoreFocusOnThreadEnter(
   threadRef: ScopedThreadRef,
-  content: {
-    readonly root: HTMLElement;
-    readonly focusComposer: (sideChatId?: string) => void;
-    readonly keepFocus?: boolean;
-  },
+  content: { readonly root: HTMLElement; readonly focusComposer: (sideChatId?: string) => void },
 ): () => void {
   const threadKey = scopedThreadKey(threadRef);
   const requestedByHandler =
@@ -247,7 +240,7 @@ export function restoreFocusOnThreadEnter(
       focusTerminal(threadRef, drawer.activeTerminalId);
     } else content.focusComposer();
   };
-  if (requestedByHandler || content.keepFocus === true) remember();
+  if (requestedByHandler) remember();
   else restore();
   const reentry = { threadKey, doc: content.root.ownerDocument, restore };
   reentryTargets.add(reentry);
