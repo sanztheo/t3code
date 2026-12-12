@@ -19,14 +19,8 @@ import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundT
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
-import { splitPaneTargetProps } from "./splitView/splitDrag";
-import { findSplitGroup } from "./splitView/splitLayout.logic";
-import { SplitPaneThread } from "./splitView/SplitPaneThread";
-import { SplitDropPreview, SplitThreadLayout } from "./splitView/SplitThreadLayout";
-import { splitTakeoverThreadKey, useSplitViewStore } from "./splitView/splitViewStore";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { isElectron } from "../env";
-import { useComposerHandleContext } from "../composerHandleContext";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useThreadPopout } from "../threadPopoutStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
@@ -81,36 +75,6 @@ export function useThreadLoadFailure(
         : null;
   if (next !== last) setLast(next);
   return next?.error ?? null;
-}
-
-/**
- * Whether a thread shown beside the route's own (a side tab, a split pane) exists, is still
- * loading, failed to load, or is gone. Until the shell lists it, its own detail decides.
- */
-export function useShownThreadRenderState(threadRef: ScopedThreadRef) {
-  const shell = useQuietThreadShell(threadRef);
-  const bootstrapComplete = isThreadRouteSnapshotAuthoritative(
-    useEnvironmentShellStatus(threadRef.environmentId),
-  );
-  // The shell can leave an idle subagent out, so its own detail says whether it still exists.
-  const unlistedDetail = useEnvironmentThread(
-    shell === null ? threadRef.environmentId : null,
-    shell === null ? threadRef.threadId : null,
-  );
-  useOpenThreadFamily(threadRef, bootstrapComplete && shell === null);
-  const renderState = resolveThreadRouteRenderState({
-    bootstrapComplete,
-    serverThreadExists: shell !== null,
-    serverThreadDeleted: shell?.deletedAt != null,
-    unlistedThreadDetail: unlistedDetail,
-    draftThreadExists: false,
-  });
-  const loadFailure = useThreadLoadFailure(
-    shell === null ? threadRef : null,
-    renderState,
-    unlistedDetail.error,
-  );
-  return { shell, renderState, loadFailure };
 }
 
 /**
@@ -215,43 +179,6 @@ export function ThreadRouteView({
     renderState,
     unlistedThreadDetail.error,
   );
-  const routeThreadKey = serverThreadRef === null ? null : scopedThreadKey(serverThreadRef);
-  // A centre drop on the route's own pane shows the group with its replacement until the route
-  // follows, rather than the replaced thread alone for a moment.
-  const shownThreadKey = useSplitViewStore((store) =>
-    store.replacement !== null && store.replacement.from === routeThreadKey
-      ? store.replacement.to
-      : routeThreadKey,
-  );
-  const splitGroup = useSplitViewStore((store) =>
-    shownThreadKey === null ? null : findSplitGroup(store.groups, shownThreadKey),
-  );
-  const composerHandle = useComposerHandleContext();
-  const showSplitPane = (threadKey: string) => {
-    const threadRef = parseScopedThreadKey(threadKey);
-    if (threadRef === null) return Promise.resolve();
-    return navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
-  };
-  const closeSplitPane = (paneKey: string) => {
-    const { closePane } = useSplitViewStore.getState();
-    if (paneKey !== routeThreadKey) {
-      closePane(paneKey);
-      // The closed pane's button held the focus; it goes back to the active pane's composer.
-      composerHandle?.current?.focusAtEnd();
-      return;
-    }
-    const nextThreadKey = splitTakeoverThreadKey(paneKey);
-    // The route moves first: closing its own pane before would show that thread alone for a
-    // moment. The pane taking over focuses its composer as the route enters it; with no pane
-    // able to, the route goes home.
-    const left = nextThreadKey === null ? navigate({ to: "/" }) : showSplitPane(nextThreadKey);
-    void left.then(() => closePane(paneKey));
-  };
-  // A thread deleted while active in a group hands the route to a pane that still shows.
-  const takeoverThreadKey =
-    renderState === "missing" && splitGroup !== null && routeThreadKey !== null
-      ? splitTakeoverThreadKey(routeThreadKey)
-      : null;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending file drops and navigates the router home once a server thread is confirmed missing
   useEffect(() => {
@@ -262,21 +189,11 @@ export function ThreadRouteView({
       const { clearPendingFileDropsForThread } = useSidebarPendingFileDropStore.getState();
       clearPendingFileDropsForThread(target.threadRef);
       // A navigation under way, such as archive opening the project's draft, is not replaced.
-      if (background || navigating) return;
-      if (takeoverThreadKey !== null) {
-        const takeoverRef = parseScopedThreadKey(takeoverThreadKey);
-        if (takeoverRef !== null) {
-          void navigate({
-            to: "/$environmentId/$threadId",
-            params: buildThreadRouteParams(takeoverRef),
-            replace: true,
-          });
-        }
-      } else {
+      if (!background && !navigating) {
         void navigate({ to: "/", replace: true });
       }
     }
-  }, [background, bootstrapComplete, navigate, navigating, renderState, takeoverThreadKey, target]);
+  }, [background, bootstrapComplete, navigate, navigating, renderState, target]);
 
   let view: React.ReactNode = null;
   let redirect: React.ReactNode = null;
@@ -349,39 +266,25 @@ export function ThreadRouteView({
       </>
     );
   } else if (renderState === "ready" || (renderState === "loading" && serverThreadShell !== null)) {
-    view =
-      splitGroup === null ? (
-        <ChatView
-          key={nextHandoffKey?.key}
-          environmentId={target.threadRef.environmentId}
-          threadId={target.threadRef.threadId}
-          routeKind="server"
-        />
-      ) : (
-        <SplitThreadLayout
-          group={splitGroup}
-          activeThreadKey={shownThreadKey ?? scopedThreadKey(target.threadRef)}
-          onActivate={showSplitPane}
-          onClose={closeSplitPane}
-          renderPane={(slot) => <SplitPaneThread {...slot} />}
-        />
-      );
+    view = (
+      <ChatView
+        key={nextHandoffKey?.key}
+        environmentId={target.threadRef.environmentId}
+        threadId={target.threadRef.threadId}
+        routeKind="server"
+      />
+    );
   }
 
   return (
     <SidebarInset
       className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
       inert={background}
-      // A lone thread is one pane a dragged thread can split; a group marks each of its panes.
-      {...(serverThreadRef !== null && splitGroup === null && view !== null
-        ? splitPaneTargetProps(scopedThreadKey(serverThreadRef))
-        : {})}
     >
       <BackgroundThreadContext value={background}>
         <HiddenThreadContext value={background}>{view}</HiddenThreadContext>
       </BackgroundThreadContext>
       {background ? null : redirect}
-      {background ? null : <SplitDropPreview />}
     </SidebarInset>
   );
 }
