@@ -215,6 +215,15 @@ def format_highlights(highlights, expected_count):
     return "\n".join(f"- {line}" for line in kept) or NO_CHANGES
 
 
+def combine_notes(authored, summary):
+    if not authored:
+        return summary
+    lines = [f"- {sentence(line)}" for line in authored]
+    if summary not in (NO_CHANGES, UNTRANSLATED):
+        lines.extend(summary.splitlines())
+    return "\n".join(list(dict.fromkeys(lines))[:7])
+
+
 def main():
     previous_tag = os.environ["PREVIOUS_TAG"]
     upstream = os.environ["UPSTREAM_SHA"]
@@ -232,15 +241,21 @@ def main():
         official = ""
 
     # Limit fork notes to patches actually present in the offered source, even after a rebase.
-    fork_changes = [
-        subject for commit, subject in subjects(f"{upstream}..{arbre}")
-        if commit in changed_since_previous and desktop_subject(subject, fork=True)
-    ]
+    authored = []
+    fork_changes = []
+    for commit, subject in subjects(f"{upstream}..{arbre}"):
+        if commit not in changed_since_previous or not desktop_subject(subject, fork=True):
+            continue
+        note = run("git", "show", "-s", "--format=%(trailers:key=Arbre-Note,valueonly)", commit)
+        if valid_highlight(note):
+            authored.append(note)
+        else:
+            fork_changes.append(subject)
     desktop_changes = [
         subject for _, subject in upstream_changes if desktop_subject(subject)
     ] + fork_changes
     summary = summarize(list(dict.fromkeys(desktop_changes)), official)
-    print(summary)
+    print(combine_notes(authored, summary))
     print(f"\n{FOLDED}\n")
     if previous_tag:
         print(f"[Changements T3](https://github.com/{UPSTREAM}/compare/{previous_upstream}...{upstream})\n")
