@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- Fork test written before upstream adopted this rule; it isolates one component from app state.
 import { ProviderSessionId, ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ProviderThread } from "@t3tools/contracts/orchestrationV2";
 import type {
