@@ -97,14 +97,7 @@ function isKeyClaimedInPath(event: KeyboardEvent): boolean {
     );
 }
 
-/**
- * `chatRoot` is the receiving chat's root: another chat maximizing its panel leaves it alone.
- * Window-wide callers, such as the upstream dictation shortcut, keep the whole document.
- */
-export function shouldRedirectInputToComposer(
-  event: Event,
-  chatRoot: ParentNode = document,
-): boolean {
+export function shouldRedirectInputToComposer(event: Event): boolean {
   if (event.defaultPrevented) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_EDITABLE_SELECTOR)) return false;
   // Never persist or send secret-request typing through the composer.
@@ -112,15 +105,15 @@ export function shouldRedirectInputToComposer(
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR)) return false;
   const doc = eventDocument(event);
   if (doc.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)) return false;
-  if (chatRoot.querySelector('[data-chat-column-maximized-away="true"]')) return false;
+  if (doc.querySelector('[data-chat-column-maximized-away="true"]')) return false;
   return true;
 }
 
-export function shouldTypeToFocusComposer(event: KeyboardEvent, chatRoot: ParentNode): boolean {
+export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
   if (event.isComposing) return false;
   if (event.metaKey || event.ctrlKey || event.altKey) return false;
   if (event.key.length !== 1) return false;
-  if (!shouldRedirectInputToComposer(event, chatRoot)) return false;
+  if (!shouldRedirectInputToComposer(event)) return false;
   if (isSurfaceLauncherKey(event)) return false;
   if (isPendingUserInputOptionKey(event)) return false;
   if (isKeyClaimedInPath(event)) return false;
@@ -128,12 +121,9 @@ export function shouldTypeToFocusComposer(event: KeyboardEvent, chatRoot: Parent
   return true;
 }
 
-export function pasteTextToFocusComposer(
-  event: ClipboardEvent,
-  chatRoot: ParentNode,
-): string | null {
+export function pasteTextToFocusComposer(event: ClipboardEvent): string | null {
   if (!event.clipboardData || event.clipboardData.files.length > 0) return null;
-  if (!shouldRedirectInputToComposer(event, chatRoot)) return null;
+  if (!shouldRedirectInputToComposer(event)) return null;
   const text = event.clipboardData.getData("text/plain");
   return text.length > 0 ? text : null;
 }

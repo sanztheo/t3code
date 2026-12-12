@@ -1,8 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 import { restoreFocusOnThreadEnter } from "../../lib/terminalFocus";
-import { SPLIT_GROUP_PANE_ATTRIBUTE } from "../splitView/splitDrag";
 
 /** Restores thread focus as soon as the composer mounts. */
 export function useFocusComposerOnThreadOpen(
@@ -12,20 +11,11 @@ export function useFocusComposerOnThreadOpen(
   terminalOpen: boolean,
   focusComposer: () => void,
 ) {
-  const drawerOpenRef = useRef(terminalOpen);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restores DOM focus on thread entry and after the drawer opens or closes
   useEffect(() => {
-    const drawerToggled = drawerOpenRef.current !== terminalOpen;
-    drawerOpenRef.current = terminalOpen;
     if (!threadRef || !enabled || !root) return;
     return restoreFocusOnThreadEnter(threadRef, {
       root,
-      // Pressing inside a split pane makes it active, and the press already put the focus (a
-      // field, the caret in the draft) where the user wants it. A drawer toggle in the active
-      // pane still restores it, since the toggle button holds the focus then.
-      keepFocus:
-        !drawerToggled &&
-        root.closest(`[${SPLIT_GROUP_PANE_ATTRIBUTE}]`)?.contains(document.activeElement) === true,
       focusComposer: () => {
         // Keep focus on a sidebar rename input or the draft project picker trigger.
         const active = root.ownerDocument.activeElement;
@@ -33,5 +23,12 @@ export function useFocusComposerOnThreadOpen(
         focusComposer();
       },
     });
-  }, [threadRef, root, enabled, terminalOpen, focusComposer]);
+  }, [
+    threadRef,
+    root,
+    enabled,
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Drawer visibility changes also restore focus after explicit open/close actions.
+    terminalOpen,
+    focusComposer,
+  ]);
 }
