@@ -62,7 +62,6 @@ import {
   waitForThreadShell,
 } from "../state/entities";
 import { useUiStateStore } from "../uiStateStore";
-import { splitTakeoverThreadKey } from "../components/splitView/splitViewStore";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { usePreviewMiniPlayerStore } from "../previewMiniPlayerStore";
 import { clearThreadPreviewState } from "../previewStateStore";
@@ -828,22 +827,16 @@ export function useThreadActions() {
     clearDeletedThreadPanelState(threadRef);
 
     if (shouldNavigateToFallback && !navigatedDuringDelete) {
-      // In a split group the pane beside it takes over, as when its pane closes. Read once the
-      // server answers: the user may have closed panes while the delete was in flight.
-      const splitTakeoverKey = splitTakeoverThreadKey(scopedThreadKey(threadRef));
-      const splitTakeoverRef =
-        splitTakeoverKey === null ? null : parseScopedThreadKey(splitTakeoverKey);
       const fallbackThread = fallbackThreadId
         ? readThreadShell(scopeThreadRef(threadRef.environmentId, fallbackThreadId))
         : null;
-      const fallbackRef =
-        splitTakeoverRef ??
-        (fallbackThread ? scopeThreadRef(fallbackThread.environmentId, fallbackThread.id) : null);
       await navigateAfterThreadDeletion(() =>
-        fallbackRef
+        fallbackThread
           ? router.navigate({
               to: "/$environmentId/$threadId",
-              params: buildThreadRouteParams(fallbackRef),
+              params: buildThreadRouteParams(
+                scopeThreadRef(fallbackThread.environmentId, fallbackThread.id),
+              ),
               replace: true,
             })
           : router.navigate({ to: "/", replace: true }),
