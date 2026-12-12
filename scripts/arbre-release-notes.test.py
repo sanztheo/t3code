@@ -90,6 +90,14 @@ class ReleaseNotesTest(unittest.TestCase):
             ["Files. Download files."],
         )
 
+    def test_authored_fork_notes_survive_a_full_upstream_summary(self):
+        note = "Une conversation peut toujours avoir sa propre fenêtre."
+        summary = "\n".join(f"- Nouveauté {i}." for i in range(7))
+        lines = notes.combine_notes([note], summary).splitlines()
+        self.assertEqual(lines, [f"- {note}", *summary.splitlines()[:6]])
+        self.assertEqual(notes.combine_notes([note], notes.NO_CHANGES), f"- {note}")
+        self.assertEqual(notes.combine_notes([], summary), summary)
+
     def test_limits_sources_and_prioritizes_features(self):
         changes = [f"fix(web): correction {index}" for index in range(10)]
         changes += ["feat(web): download files", changes[0]]
