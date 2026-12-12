@@ -119,13 +119,10 @@ jobs:
           python3 scripts/arbre-release-notes.test.py
           vp test run "${tests[@]}"
 
-      - name: Typecheck
+      # Upstream folded typecheck and lint into one pass with the Effect diagnostics.
+      - name: Typecheck and lint
         if: ${{ !cancelled() && (github.event_name == 'push' || inputs.checks) }}
-        run: vp run typecheck
-
-      - name: Lint
-        if: ${{ !cancelled() && (github.event_name == 'push' || inputs.checks) }}
-        run: vp run lint
+        run: vp run check
 
       - name: Format check
         if: ${{ !cancelled() && (github.event_name == 'push' || inputs.checks) }}
