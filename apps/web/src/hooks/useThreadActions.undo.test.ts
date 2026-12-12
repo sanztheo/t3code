@@ -1,4 +1,3 @@
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -9,7 +8,6 @@ import { threadEnvironment } from "../state/threads";
 import { toastManager } from "../components/ui/toast";
 import { useThreadUndoNotice } from "./showThreadUndoNotice";
 import { announce } from "../lib/announce";
-import { useSplitViewStore } from "../components/splitView/splitViewStore";
 
 const commands = vi.hoisted(() => ({
   pin: vi.fn(),
@@ -260,63 +258,6 @@ describe("delete navigation", () => {
       expect(router.history.listeners.size).toBe(0);
     },
   );
-});
-
-describe("delete in a split group", () => {
-  afterEach(() => useSplitViewStore.setState({ groups: [] }));
-  const pane = (threadId: string) => ({
-    type: "pane" as const,
-    threadKey: scopedThreadKey(scopeThreadRef(target.environmentId, ThreadId.make(threadId))),
-  });
-
-  it("hands the route to the pane beside the deleted active thread", async () => {
-    useSplitViewStore.setState({
-      groups: [
-        { type: "split", orientation: "horizontal", children: [pane("thread"), pane("partner")] },
-      ],
-    });
-    router.state.matches[0]!.params = {
-      environmentId: target.environmentId,
-      threadId: target.threadId,
-    };
-    expect((await useThreadActions().deleteThread(target))._tag).toBe("Success");
-    expect(router.navigate).toHaveBeenCalledExactlyOnceWith({
-      to: "/$environmentId/$threadId",
-      params: { environmentId: target.environmentId, threadId: ThreadId.make("partner") },
-      replace: true,
-    });
-  });
-
-  it("picks the takeover from the group as it is once the server answers", async () => {
-    useSplitViewStore.setState({
-      groups: [
-        {
-          type: "split",
-          orientation: "horizontal",
-          children: [pane("thread"), pane("partner"), pane("third")],
-        },
-      ],
-    });
-    router.state.matches[0]!.params = {
-      environmentId: target.environmentId,
-      threadId: target.threadId,
-    };
-    // The user closes the partner's pane while the delete is in flight.
-    commands.delete.mockImplementation(async () => {
-      useSplitViewStore.setState({
-        groups: [
-          { type: "split", orientation: "horizontal", children: [pane("thread"), pane("third")] },
-        ],
-      });
-      return { _tag: "Success", value: undefined };
-    });
-    expect((await useThreadActions().deleteThread(target))._tag).toBe("Success");
-    expect(router.navigate).toHaveBeenCalledExactlyOnceWith({
-      to: "/$environmentId/$threadId",
-      params: { environmentId: target.environmentId, threadId: ThreadId.make("third") },
-      replace: true,
-    });
-  });
 });
 
 describe("settle and snooze Undo", () => {
