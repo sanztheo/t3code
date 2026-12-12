@@ -33,12 +33,5 @@ export function useFocusComposerOnThreadOpen(
         focusComposer();
       },
     });
-  }, [
-    threadRef,
-    root,
-    enabled,
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Drawer visibility changes also restore focus after explicit open/close actions.
-    terminalOpen,
-    focusComposer,
-  ]);
+  }, [threadRef, root, enabled, terminalOpen, focusComposer]);
 }

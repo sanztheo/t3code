@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- Fork test written before upstream adopted this rule; it isolates one component from app state.
 import {
   EnvironmentId,
   ThreadContextBreakdownError,
