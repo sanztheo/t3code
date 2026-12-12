@@ -1,4 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalDate:off
+// oxlint-disable effecttsgo/node-builtin-import -- A standalone proof script that drives the installed app with Node.
+// oxlint-disable effecttsgo/global-console -- The proof prints its progress for the CI log.
+// oxlint-disable effecttsgo/global-date -- The proof times the update against wall-clock deadlines.
 // Proves an installed arbre build updates itself in place: launches it, lets its own updater find,
 // download and install the newest arbre release, then checks the app on disk became that release.
 // The arbre daily workflow runs it on a runner that does not trust the self-signed certificate, as
