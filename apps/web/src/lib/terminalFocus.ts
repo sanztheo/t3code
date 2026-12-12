@@ -127,17 +127,10 @@ export function focusTerminalOnNavigation(threadRef: ScopedThreadRef, terminalId
   focusTerminal(threadRef, terminalId);
 }
 
-/**
- * Restores composer or terminal focus; explicit terminal navigation takes precedence.
- * `keepFocus` enters the thread without moving the focus, which the user already placed in it.
- */
+/** Restores composer or terminal focus; explicit terminal navigation takes precedence. */
 export function restoreFocusOnThreadEnter(
   threadRef: ScopedThreadRef,
-  content: {
-    readonly root: HTMLElement;
-    readonly focusComposer: () => void;
-    readonly keepFocus?: boolean;
-  },
+  content: { readonly root: HTMLElement; readonly focusComposer: () => void },
 ): () => void {
   const threadKey = scopedThreadKey(threadRef);
   const requestedByHandler =
@@ -199,8 +192,7 @@ export function restoreFocusOnThreadEnter(
   content.root.ownerDocument.addEventListener("focusin", onFocusIn);
   content.root.ownerDocument.addEventListener("pointerdown", onPointerDown, true);
   content.root.ownerDocument.addEventListener("keydown", onKeyDown, true);
-  const restores = !requestedByHandler && content.keepFocus !== true;
-  if (restores) {
+  if (!requestedByHandler) {
     const drawer = selectThreadTerminalUiState(
       useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
       threadRef,
@@ -225,7 +217,7 @@ export function restoreFocusOnThreadEnter(
       focusTerminal(threadRef, drawer.activeTerminalId);
     } else content.focusComposer();
   }
-  if (!restores) remember();
+  if (requestedByHandler) remember();
   return () => {
     content.root.ownerDocument.removeEventListener("focusin", onFocusIn);
     content.root.ownerDocument.removeEventListener("pointerdown", onPointerDown, true);

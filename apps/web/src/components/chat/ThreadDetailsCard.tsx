@@ -18,7 +18,7 @@ import {
   resolveThreadDetailsCardDensity,
 } from "./threadDetailsCardLayout";
 import { observeResize } from "../../lib/observeResize";
-import { requestWorkspaceFocus, threadDetailsFocusKey } from "../../lib/workspaceFocus";
+import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 
 export function ThreadDetailsCard({
@@ -167,7 +167,7 @@ export function ThreadDetailsCard({
       {placement && inlineOpen ? (
         <aside
           {...detailsArea}
-          data-workspace-focus-key={threadDetailsFocusKey(threadRef)}
+          data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
           // Skip the return transition to avoid overlapping the rising preview.
           className={cn(
             "absolute z-20",
@@ -191,12 +191,9 @@ export function ThreadDetailsCard({
       <PopoverPopup
         {...(mode === "popover" ? detailsArea : {})}
         role="dialog"
-        data-workspace-focus-key={threadDetailsFocusKey(threadRef)}
+        data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
         initialFocus={() => {
-          requestWorkspaceFocus(
-            { area: "details", focusKey: threadDetailsFocusKey(threadRef) },
-            ownerDocument,
-          );
+          requestWorkspaceFocus({ area: "details" }, ownerDocument);
           return false;
         }}
         anchor={anchor}

@@ -796,8 +796,6 @@ type SidebarThreadRowProps = {
   snoozeWakeLabelText: string | null;
   wokeAt: string | null;
   isActive: boolean;
-  // A split group shows several open rows; only the route's one is the current page.
-  isCurrentPage?: boolean | undefined;
   // Set on the active row only; scrolls it into view when a reveal is owed.
   revealRef?: ((row: HTMLElement, threadKey: string) => (() => void) | undefined) | undefined;
   // Unlike isActive, never true for the ancestor standing in for an open
@@ -1296,7 +1294,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     title: thread.title,
     statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
-    isActive: props.isCurrentPage ?? props.isActive,
+    isActive: props.isActive,
   });
 
   // A spacer on the title's line takes the free space, so the title keeps its natural width.
