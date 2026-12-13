@@ -1,6 +1,7 @@
 import importlib.util
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location(
     "arbre_release_notes", Path(__file__).with_name("arbre-release-notes.py")
@@ -10,6 +11,23 @@ spec.loader.exec_module(notes)
 
 
 class ReleaseNotesTest(unittest.TestCase):
+    def test_conflict_resolution_does_not_repeat_an_already_shipped_fork_note(self):
+        with patch.object(notes, "run", side_effect=[
+            "old\t123\tAuthor\tfix(web): remove split view",
+            "new\t456\tAuthor\tfix(web): show totals\nrebased\t123\tAuthor\tfix(web): remove split view",
+        ]):
+            self.assertEqual(
+                list(notes.fork_changes_since("base", "old", "main", "new")),
+                [("new", "fix(web): show totals")],
+            )
+
+    def test_internal_changes_can_be_omitted_without_losing_desktop_notes(self):
+        self.assertEqual(notes.format_highlights(["", ""], 2), notes.NO_CHANGES)
+        self.assertEqual(
+            notes.format_highlights(["", "Le fil reste ouvert.", ""], 3),
+            "- Le fil reste ouvert.",
+        )
+
     def test_rejects_the_structured_commit_titles_published_in_build_33(self):
         with self.assertRaises(ValueError):
             notes.format_highlights([
