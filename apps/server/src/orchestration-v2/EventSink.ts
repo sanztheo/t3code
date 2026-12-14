@@ -892,12 +892,14 @@ const layerBase: Layer.Layer<
               })
             : undefined;
         // A complete snapshot has no dependent reads, answer merge or outbox work.
+        // arbre: a provider turn is not one. Its projection reads the turn's previous
+        // spend and updates the token totals, so it runs before the event insert this
+        // path prepares and would copy another event's payload into the turn row.
         if (
           position ||
           event.type === "node.updated" ||
           event.type === "message.updated" ||
-          event.type === "plan.updated" ||
-          (event.type === "provider-turn.updated" && event.payload.tokenUsage !== undefined)
+          event.type === "plan.updated"
         ) {
           const insert = yield* prepareInsert(
             event,
