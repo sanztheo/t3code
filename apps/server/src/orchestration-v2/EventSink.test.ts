@@ -274,6 +274,56 @@ it.effect("keeps usage reported after a turn settled over the run's older snapsh
   }).pipe(Effect.provide(Layer.fresh(layerTest))),
 );
 
+it.effect("stores a turn's own payload when its usage arrives right after a message", () =>
+  Effect.gen(function* () {
+    const sink = yield* EventSink.EventSinkV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const now = yield* DateTime.now;
+    const threadId = ThreadId.make("turn-usage-thread");
+    const providerTurnId = ProviderTurnId.make("turn-usage-provider-turn");
+    yield* sink.write({
+      events: [threadCreatedEvent("turn-usage-thread-created", makeThread(threadId, now))],
+    });
+    // The message is the last event stored before the turn's usage snapshot.
+    yield* sink.write({
+      events: [
+        messageUpdatedEvent(
+          "turn-usage-message",
+          makeMessage(threadId, MessageId.make("turn-usage-message"), now),
+        ),
+      ],
+    });
+    yield* sink.write({
+      events: [
+        {
+          id: EventId.make("turn-usage-provider-turn-updated"),
+          type: "provider-turn.updated",
+          threadId,
+          occurredAt: now,
+          payload: {
+            id: providerTurnId,
+            providerThreadId: ProviderThreadId.make("turn-usage-provider-thread"),
+            nodeId: NodeId.make("turn-usage-node"),
+            runAttemptId: null,
+            nativeTurnRef: null,
+            ordinal: 1,
+            status: "running",
+            startedAt: now,
+            completedAt: null,
+            tokenUsage: { usedTokens: 42, updatedAt: DateTime.formatIso(now) },
+          },
+        },
+      ],
+    });
+
+    const { providerTurns } = yield* projections.getThreadRecords(threadId, ["providerTurns"]);
+    assert.deepEqual(
+      providerTurns.map((turn) => [turn.id, turn.tokenUsage?.usedTokens]),
+      [[providerTurnId, 42]],
+    );
+  }).pipe(Effect.provide(layer)),
+);
+
 it.effect("skips a project command's pre-commit write when a thread command owns its id", () =>
   Effect.gen(function* () {
     const sink = yield* EventSink.EventSinkV2;
