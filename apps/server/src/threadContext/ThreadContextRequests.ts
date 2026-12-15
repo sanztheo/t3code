@@ -63,7 +63,7 @@ const make = Effect.gen(function* () {
     return yield* runtime
       .readContextBreakdown({ providerThread })
       .pipe(
-        Effect.mapError((cause: ProviderAdapter.ProviderAdapterV2Error) =>
+        Effect.mapError((cause: ProviderAdapter.ProviderAdapterError) =>
           fail(
             input,
             cause._tag === "ProviderAdapterSessionStoppedError"
