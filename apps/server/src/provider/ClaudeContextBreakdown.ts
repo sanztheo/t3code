@@ -132,7 +132,7 @@ export function readClaudeContextBreakdown<E>(
     readonly getContextUsage?: Effect.Effect<SDKControlGetContextUsageResponse, E>;
   },
   driver: ProviderDriverKind,
-): Effect.Effect<ThreadContextBreakdown, ProviderAdapter.ProviderAdapterV2Error> {
+): Effect.Effect<ThreadContextBreakdown, ProviderAdapter.ProviderAdapterError> {
   if (query.getContextUsage === undefined) {
     return Effect.fail(new ProviderAdapter.ProviderAdapterSessionStoppedError({ driver }));
   }
