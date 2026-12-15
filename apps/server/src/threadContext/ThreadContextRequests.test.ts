@@ -31,16 +31,13 @@ const breakdown: ThreadContextBreakdown = {
 
 const claudeRuntime = {
   readContextBreakdown: () => Effect.succeed(breakdown),
-} as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
-const codexRuntime = {} as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+} as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
+const codexRuntime = {} as ProviderAdapter.ProviderAdapterSessionRuntime;
 
 function makeLayer(input: {
   readonly providerThreads: ReadonlyArray<Partial<OrchestrationV2ProviderThread>>;
   readonly activeProviderThreadId: ProviderThreadId | null;
-  readonly sessions: ReadonlyMap<
-    ProviderSessionId,
-    ProviderAdapter.ProviderAdapterV2SessionRuntime
-  >;
+  readonly sessions: ReadonlyMap<ProviderSessionId, ProviderAdapter.ProviderAdapterSessionRuntime>;
 }) {
   return ThreadContextRequests.layer.pipe(
     Layer.provide(
