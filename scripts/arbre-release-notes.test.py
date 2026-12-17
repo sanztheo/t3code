@@ -133,6 +133,7 @@ class ReleaseNotesTest(unittest.TestCase):
         for subject in (
             "feat(mobile-nitro): model picker folds older models (#49312)",
             "feat(marketing): show Muse Code on the homepage (#49127)",
+            "feat(infra): seal Alchemy state secrets with AWS KMS (#56763)",
             "feat(effect-acp): update ACP v1 bindings to schema-v1.35.0 (#46397)",
             "fix(task-cache): add-writer no longer fails",
             "fix(skills): launch-video staging finds Chrome for Testing builds (#49623)",
