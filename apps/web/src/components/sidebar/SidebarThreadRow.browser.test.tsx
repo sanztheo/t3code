@@ -82,7 +82,7 @@ function rowProps(overrides: Partial<RowProps>): RowProps {
     dropVerb: null,
     dragOverPinned: false,
     sweepAction: null,
-    snoozeWakeLabelText: null,
+    snoozedUntil: null,
     wokeAt: null,
     isActive: false,
     isRouteThread: false,
