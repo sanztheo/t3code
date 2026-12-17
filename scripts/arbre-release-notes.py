@@ -19,7 +19,7 @@ COMMIT = re.compile(r"^(\w+)(?:\(([^)]+)\))?!?:")
 NOT_DESKTOP = {"mobile", "mobile-nitro", "android", "ios", "expo", "marketing", "release"}
 INTERNAL = {
     "arbre", "build", "ci", "chore", "deps", "docs", "effect-acp", "refactor", "scripts", "skills",
-    "style", "task-cache", "test", "metrics", "evals", "bench",
+    "style", "task-cache", "test", "metrics", "evals", "bench", "infra",
 }
 SHA = r"[0-9a-f]{40}"
 
