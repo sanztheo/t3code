@@ -40,7 +40,7 @@ import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useProject } from "../../state/entities";
-import { serverEnvironment } from "../../state/server";
+import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
@@ -120,6 +120,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
   const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
   const scratchWorkspaceRoot = useAtomValue(scratchWorkspaceRootAtomFamily(props.environmentId));
+  const usageDriver = useAtomValue(
+    providersIgnoringCheckedAtAtom(props.environmentId),
+    (providers) =>
+      providers.find((provider) => provider.instanceId === props.usage.providerInstanceId)?.driver,
+  );
   const tracksFolders = (project?.trackedFolders?.length ?? 0) > 0;
   // A worktree thread reaches tracked repositories only through its own task folder.
   const taskFolderQuery = useEnvironmentQuery(
@@ -355,10 +360,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               <ThreadDetailsContext
                 usage={props.usage.contextWindow}
                 // Only Claude reports a breakdown; a draft has no session to ask.
-                {...(!props.draftId &&
-                props.usage.providers.find(
-                  (provider) => provider.instanceId === props.usage.providerInstanceId,
-                )?.driver === "claudeAgent"
+                {...(!props.draftId && usageDriver === "claudeAgent"
                   ? {
                       breakdownTarget: {
                         environmentId: props.environmentId,
