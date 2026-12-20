@@ -91,7 +91,7 @@ export function useUpdateEverything(
   // ahead of it. Preview builds have no registry track. A managed fleet can install from an update
   // mirror that trails the registry, so it keeps the version this app found.
   const registry = useAtomValue(
-    lookUpNewest &&
+    (lookUpNewest || (import.meta.env.VITE_ARBRE_SERVER_VERSION && !channelSwitch)) &&
       localUpdateVersion !== null &&
       cliReleaseChannelOf(APP_VERSION) !== "preview" &&
       machines.every((machine) => machine.serverConfig?.managedPolicy === undefined)
