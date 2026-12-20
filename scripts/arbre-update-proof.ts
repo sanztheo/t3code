@@ -9,10 +9,11 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import { createInterface } from "node:readline";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
-import { _electron, type ElectronApplication, type Page } from "playwright-core";
+import { chromium, type Browser, type Page } from "playwright-core";
 
 const LAUNCH_TIMEOUT_MS = 60_000;
 // The app checks 15 seconds after startup; a check that finds nothing is retried until this.
@@ -106,13 +107,11 @@ const tail = (file: string, lines: number) =>
 
 const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-arbre-update-"));
 let step = "launching the installed build";
-let app: ElectronApplication | undefined;
-// Kept from launch: once the app quits, Playwright can no longer hand back its process.
-let child: NodeChildProcess.ChildProcess | undefined;
+let browser: Browser | undefined;
+let child: NodeChildProcess.ChildProcessWithoutNullStreams | undefined;
 let failure: string | undefined;
 try {
-  app = await _electron.launch({
-    executablePath,
+  child = NodeChildProcess.spawn(executablePath, ["--remote-debugging-port=0"], {
     // HOME stays real: a fake HOME has no login keychain, which blocks the main process.
     env: {
       ...process.env,
@@ -120,18 +119,31 @@ try {
       T3CODE_HOME: NodePath.join(home, "t3"),
       T3CODE_TELEMETRY_ENABLED: "false",
     },
-    timeout: LAUNCH_TIMEOUT_MS,
   });
-  child = app.process();
-  child.stdout?.on("data", (chunk: Buffer) => appLog.write(chunk));
-  child.stderr?.on("data", (chunk: Buffer) => appLog.write(chunk));
+  child.stdout.on("data", (chunk: Buffer) => appLog.write(chunk));
+  child.stderr.on("data", (chunk: Buffer) => appLog.write(chunk));
   let exited = false;
   child.once("exit", () => {
     exited = true;
   });
 
+  const lines = createInterface({
+    input: child.stderr,
+    signal: AbortSignal.timeout(LAUNCH_TIMEOUT_MS),
+  });
+  child.once("error", () => lines.close());
+  for await (const line of lines) {
+    const endpoint = /DevTools listening on (ws:\/\/\S+)/.exec(line)?.[1];
+    if (!endpoint) continue;
+    browser = await chromium.connectOverCDP(endpoint, { timeout: LAUNCH_TIMEOUT_MS });
+    break;
+  }
+  const context = browser?.contexts()[0];
+  if (!context) throw new Error("The installed app did not expose a browser context.");
   step = "waiting for the first window";
-  const page = await app.firstWindow({ timeout: LAUNCH_TIMEOUT_MS });
+  const page =
+    context.pages()[0] ?? (await context.waitForEvent("page", { timeout: LAUNCH_TIMEOUT_MS }));
+  await page.waitForFunction(() => Boolean((globalThis as unknown as BridgeGlobal).desktopBridge));
 
   step = `finding ${expectedVersion}`;
   await waitForState(
@@ -180,12 +192,8 @@ try {
   failure = `Failed while ${step}: ${error instanceof Error ? error.message : String(error)}`;
   process.exitCode = 1;
 } finally {
-  if (app) {
-    await Promise.race([app.close().catch(() => {}), NodeTimersPromises.setTimeout(10_000)]);
-  }
+  await browser?.close().catch(() => {});
   child?.kill("SIGKILL");
-  // ShipIt relaunches the updated app; it has nothing left to prove.
-  NodeChildProcess.spawnSync("pkill", ["-f", executablePath]);
   await new Promise((resolve) => appLog.end(resolve));
   for (const name of ["ShipIt_stderr.log", "ShipIt_stdout.log"]) {
     const file = NodePath.join(shipItDir, name);
