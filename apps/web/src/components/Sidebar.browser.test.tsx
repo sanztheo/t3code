@@ -6,6 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
+import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -1864,7 +1865,9 @@ describe("sidebar child threads", () => {
     const routeThreadRef = scopeThreadRef(input.routeThread.environmentId, input.routeThread.id);
     vi.mocked(useNowMinute).mockReturnValue("2026-01-02T00:01");
     vi.mocked(useProjects).mockReturnValue([activeProject]);
-    vi.mocked(useServerConfigs).mockReturnValue(input.serverConfigs ?? new Map());
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(
+      new Set(input.serverConfigs?.keys() ?? []),
+    );
     vi.mocked(useQuietThreadShells).mockReturnValue(input.threads);
     vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: routeThreadRef });
     vi.mocked(useHandleNewThread).mockReturnValue({
