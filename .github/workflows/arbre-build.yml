@@ -196,6 +196,18 @@ jobs:
       - name: Align package versions to release version
         run: node scripts/update-release-package-versions.ts "${{ steps.version.outputs.version }}"
 
+      - name: Resolve the official server nightly
+        run: |
+          set -euo pipefail
+          releases=https://github.com/pingdotgg/t3code/releases/download
+          tag=$(curl -fsSL --retry 3 "$releases/update-feed/nightly.json" |
+            jq -er '.tag_name | select(test(env.ARBRE_TAG_PATTERN))')
+          archive="t3-${tag#v}-linux-x64.tar.gz"
+          curl -fsSL --retry 3 "$releases/$tag/SHA256SUMS" |
+            awk -v name="$archive" '$2 == name && length($1) == 64 && $1 ~ /^[a-fA-F0-9]+$/ { found=1 } END { exit !found }'
+          curl -fsSIL --retry 3 "$releases/$tag/$archive" -o /dev/null
+          echo "VITE_ARBRE_SERVER_VERSION=${tag#v}" >> "$GITHUB_ENV"
+
       # The same public T3 Connect ids upstream's preview builds take.
       - name: Load public relay config
         run: grep -E '^T3CODE_(CLERK_PUBLISHABLE_KEY|CLERK_JWT_TEMPLATE|CLERK_CLI_OAUTH_CLIENT_ID|RELAY_URL)=' .env.example >> "$GITHUB_ENV"
@@ -269,6 +281,7 @@ jobs:
             codesign -d -r- "$app"
             cat "$app/Contents/Resources/app-update.yml"
             grep -qx "owner: $OWNER" "$app/Contents/Resources/app-update.yml"
+            LC_ALL=C grep -aFq "$VITE_ARBRE_SERVER_VERSION" "$app/Contents/Resources/app.asar"
           }
 
           echo "--- App in the DMG"
