@@ -22,6 +22,9 @@ on:
         description: After publishing, check that the previous arbre build updates itself to this one.
         type: boolean
         default: false
+      proof_from:
+        description: Only test the update from this release tag to the current feed, without publishing.
+        type: string
 
 permissions:
   contents: read
@@ -39,6 +42,7 @@ env:
 jobs:
   sync:
     name: Rebase on upstream main
+    if: ${{ !inputs.proof_from }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -395,12 +399,10 @@ jobs:
               gh release delete "$old" --cleanup-tag --yes
             done
 
-  # Dispatch-only: installs the build published before this run, lets its own
-  # updater move it to this run's release, and checks the app on disk changed.
   update-proof:
     name: Prove the in-app update
     needs: [sync, build, release]
-    if: inputs.update_proof && needs.sync.outputs.previous_tag != ''
+    if: ${{ !cancelled() && (inputs.proof_from != '' || (inputs.update_proof && needs.release.result == 'success' && needs.sync.outputs.previous_tag != '')) }}
     runs-on: macos-latest
     timeout-minutes: 30
     env:
@@ -424,9 +426,10 @@ jobs:
       - name: Install the previous arbre build
         id: install
         env:
-          PREVIOUS_TAG: ${{ needs.sync.outputs.previous_tag }}
+          PREVIOUS_TAG: ${{ inputs.proof_from || needs.sync.outputs.previous_tag }}
         run: |
           set -euo pipefail
+          [[ "$PREVIOUS_TAG" =~ $ARBRE_TAG_PATTERN ]]
           gh release download "$PREVIOUS_TAG" --pattern '*-arm64.dmg' --dir "$RUNNER_TEMP/previous"
           mount="$RUNNER_TEMP/previous-dmg"
           hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$RUNNER_TEMP"/previous/*.dmg
@@ -439,7 +442,14 @@ jobs:
         env:
           APP: ${{ steps.install.outputs.app }}
           VERSION: ${{ needs.build.outputs.version }}
-        run: node scripts/arbre-update-proof.ts --app "$APP" --expect-version "$VERSION" --output-dir "$RUNNER_TEMP/update-proof"
+        run: |
+          set -euo pipefail
+          if [[ -z "$VERSION" ]]; then
+            tag=$(gh release download update-feed --pattern nightly.json --output - |
+              jq -er '.tag_name | select(test(env.ARBRE_TAG_PATTERN))')
+            VERSION=${tag#v}
+          fi
+          node scripts/arbre-update-proof.ts --app "$APP" --expect-version "$VERSION" --output-dir "$RUNNER_TEMP/update-proof"
 
       - name: Upload update proof logs
         if: always()
