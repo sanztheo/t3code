@@ -107,6 +107,12 @@ jobs:
           stopped="$(git log -1 --format='%h %s' REBASE_HEAD)"
           conflicts="$(git diff --name-only --diff-filter=U)"
           git rebase --abort
+          if [[ -n "$conflicts" ]] && tree="$(git merge-tree --write-tree "$UPSTREAM_SHA" "$GITHUB_SHA")"; then
+            echo "::notice::An intermediate commit conflicts, but the final arbre tree merges cleanly."
+            patch="$(git commit-tree "$tree" -p "$UPSTREAM_SHA" -m "Apply the arbre changes for this build")"
+            git format-patch --output-directory "$RUNNER_TEMP/arbre-patch" -1 "$patch"
+            exit 0
+          fi
           echo "::error::Rebasing arbre onto upstream main $UPSTREAM_SHA stopped at $stopped. Conflicting files: $(tr '\n' ' ' <<<"$conflicts")"
 
           # One open issue per conflict: later runs hit the same conflict until arbre is rebased by hand.
