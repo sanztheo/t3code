@@ -9,7 +9,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { createInterface } from "node:readline";
+import * as NodeReadline from "node:readline";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
@@ -77,12 +77,12 @@ async function waitForState(
   page: Page,
   done: (state: DesktopUpdateState) => boolean,
   timeoutMs: number,
-): Promise<void> {
+): Promise<DesktopUpdateState> {
   const deadline = Date.now() + timeoutMs;
   let nextCheck = Date.now() + RECHECK_INTERVAL_MS;
   for (;;) {
     const state = await readState(page);
-    if (done(state)) return;
+    if (done(state)) return state;
     if (state.status === "error" || state.status === "disabled") {
       throw new Error(`The updater reported ${state.status}: ${state.message ?? "no message"}`);
     }
@@ -127,7 +127,7 @@ try {
     exited = true;
   });
 
-  const lines = createInterface({
+  const lines = NodeReadline.createInterface({
     input: child.stderr,
     signal: AbortSignal.timeout(LAUNCH_TIMEOUT_MS),
   });
@@ -146,14 +146,22 @@ try {
   await page.waitForFunction(() => Boolean((globalThis as unknown as BridgeGlobal).desktopBridge));
 
   step = `finding ${expectedVersion}`;
-  await waitForState(
+  const offer = await waitForState(
     page,
-    (state) => state.status === "available" && state.availableVersion === expectedVersion,
+    (state) =>
+      state.availableVersion === expectedVersion &&
+      (state.status === "available" ||
+        state.status === "downloading" ||
+        state.status === "downloaded"),
     FIND_TIMEOUT_MS,
   );
 
   step = `downloading ${expectedVersion}`;
-  await page.evaluate(() => (globalThis as unknown as BridgeGlobal).desktopBridge.downloadUpdate());
+  if (offer.status === "available") {
+    await page.evaluate(() =>
+      (globalThis as unknown as BridgeGlobal).desktopBridge.downloadUpdate(),
+    );
+  }
   await waitForState(
     page,
     (state) => state.status === "downloaded" && state.downloadedVersion === expectedVersion,
