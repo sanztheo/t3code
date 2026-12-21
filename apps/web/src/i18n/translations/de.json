@@ -12986,16 +12986,6 @@
   "db97f5806fa2df30": "Gemeldeter Name",
   "2339dc7cd587308f": "Untergeordnete Threads einklappen",
   "2184c647b18465b5": "Untergeordnete Threads ausklappen",
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " untergeordneter Thread"],
-        "other": [["count"], " untergeordnete Threads"]
-      }
-    ]
-  ],
   "c777dcec7fc957e8": [["tokens"], " Tokens"],
   "4e2074d00b32859a": [["share"], " aus dem Cache gelesen"],
   "c9b69a1ffc249075": "Dieser Chat",

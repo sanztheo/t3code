@@ -12737,16 +12737,6 @@
   "db97f5806fa2df30": "Nombre declarado",
   "2339dc7cd587308f": "Contraer hilos secundarios",
   "2184c647b18465b5": "Expandir hilos secundarios",
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " hilo secundario"],
-        "other": [["count"], " hilos secundarios"]
-      }
-    ]
-  ],
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "4e2074d00b32859a": [["share"], " leído de caché"],
   "c9b69a1ffc249075": "Este chat",
