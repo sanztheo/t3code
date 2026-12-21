@@ -2762,7 +2762,14 @@ export function claudeQueryEnvironment(
   const withoutArtifacts =
     isDelegatedAppThread(appThread) &&
     !Object.keys(environment).some((name) => name.toUpperCase() === "CLAUDE_CODE_ARTIFACT");
-  if (promptCacheTtl === undefined && !blockingMcpConnect && !withoutArtifacts) {
+  // Claude Code hides its task tools from models newer than Opus 4.7; the Tasks panel needs them.
+  const enableTaskTools = environment.CLAUDE_CODE_ENABLE_TODO_TOOLS === undefined;
+  if (
+    promptCacheTtl === undefined &&
+    !blockingMcpConnect &&
+    !withoutArtifacts &&
+    !enableTaskTools
+  ) {
     return environment;
   }
   return {
@@ -2770,6 +2777,7 @@ export function claudeQueryEnvironment(
     ...(promptCacheTtl === undefined ? {} : { CLAUDE_CODE_PROMPT_CACHE_TTL: promptCacheTtl }),
     ...(blockingMcpConnect ? { MCP_CONNECTION_NONBLOCKING: "0" } : {}),
     ...(withoutArtifacts ? { CLAUDE_CODE_ARTIFACT: "0" } : {}),
+    ...(enableTaskTools ? { CLAUDE_CODE_ENABLE_TODO_TOOLS: "1" } : {}),
   };
 }
 

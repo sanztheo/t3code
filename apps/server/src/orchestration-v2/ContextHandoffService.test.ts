@@ -5,6 +5,7 @@ import {
   ContextTransferId,
   EnvironmentId,
   MessageId,
+  PlanId,
   ProjectId,
   ProviderThreadId,
   RunId,
@@ -301,6 +302,89 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
         );
         assert.include(handoff.summaryText, expected[0]!);
       }),
+  );
+});
+
+function todoListItem(
+  id: string,
+  ordinal: number,
+  steps: ReadonlyArray<{
+    readonly text: string;
+    readonly status: "pending" | "running" | "completed";
+  }>,
+): OrchestrationV2TurnItem {
+  const now = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
+  return {
+    id: TurnItemId.make(`turn-item:${id}`),
+    threadId: ThreadId.make("thread:task-list"),
+    runId: null,
+    nodeId: null,
+    providerThreadId: ProviderThreadId.make("provider-thread:codex"),
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal,
+    status: "completed",
+    title: null,
+    startedAt: now,
+    completedAt: now,
+    updatedAt: now,
+    type: "todo_list",
+    planId: PlanId.make(`plan:${id}`),
+    steps: steps.map((step, index) => ({ id: `step-${index}`, ...step })),
+  };
+}
+
+it.layer(layerTest)("ContextHandoffService task lists", (it) => {
+  const switchToClaude = (items: ReadonlyArray<OrchestrationV2TurnItem>) =>
+    Effect.gen(function* () {
+      const service = yield* ContextHandoffService.ContextHandoffServiceV2;
+      return yield* service.prepareProviderHandoff({
+        threadId: ThreadId.make("thread:task-list"),
+        targetRunId: RunId.make("run:claude"),
+        transferId: null,
+        fromProviderThreadIds: [ProviderThreadId.make("provider-thread:codex")],
+        toProviderThreadId: ProviderThreadId.make("provider-thread:claude"),
+        fromProviderInstanceId: ProviderInstanceId.make("codex"),
+        toProviderInstanceId: ProviderInstanceId.make("claude"),
+        coveredRunOrdinals: { from: 1, to: 1 },
+        createdAt: DateTime.makeUnsafe("2026-01-02T00:00:00.000Z"),
+        strategy: "delta_since_target_last_seen",
+        items,
+      });
+    });
+
+  it.effect("hands the other agent's latest open task list to the next agent", () =>
+    Effect.gen(function* () {
+      const handoff = yield* switchToClaude([
+        todoListItem("stale", 1, [{ text: "Old step", status: "pending" }]),
+        todoListItem("current", 2, [
+          { text: "Read the code", status: "completed" },
+          { text: "Fix the bug", status: "running" },
+          { text: "Ship it", status: "pending" },
+        ]),
+      ]);
+      const taskLists = (handoff.history?.messages ?? []).filter(
+        (message) => message.kind === "todo_list",
+      );
+      assert.deepEqual(
+        taskLists.map((message) => message.itemId),
+        ["turn-item:current"],
+      );
+      assert.include(
+        taskLists[0]!.text,
+        "- [x] Read the code\n- [~] Fix the bug (in progress)\n- [ ] Ship it",
+      );
+    }),
+  );
+
+  it.effect("leaves out a task list whose steps are all done", () =>
+    Effect.gen(function* () {
+      const handoff = yield* switchToClaude([
+        todoListItem("done", 1, [{ text: "Ship it", status: "completed" }]),
+      ]);
+      assert.deepEqual(handoff.history?.messages, []);
+    }),
   );
 });
 

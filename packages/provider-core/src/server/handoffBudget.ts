@@ -220,6 +220,37 @@ export function historicalMessage(
   };
 }
 
+/** The newest task list in `items` while it has open steps, so the next agent can carry it on. */
+export function latestOpenTaskListMessage(
+  items: ReadonlyArray<OrchestrationV2TurnItem>,
+): OrchestrationV2HistoricalMessage | null {
+  const item = items.findLast((candidate) => candidate.type === "todo_list");
+  if (item?.type !== "todo_list" || item.steps.every((step) => step.status === "completed")) {
+    return null;
+  }
+  const steps = item.steps.map((step) =>
+    step.status === "completed"
+      ? `- [x] ${step.text}`
+      : step.status === "running"
+        ? `- [~] ${step.text} (in progress)`
+        : `- [ ] ${step.text}`,
+  );
+  return {
+    role: "assistant",
+    text: [
+      "Task list when this handoff was made. The user follows it in T3 Code's Tasks panel; keep tracking the open steps with your own task tool.",
+      ...(item.explanation === undefined ? [] : [item.explanation]),
+      ...steps,
+    ].join("\n"),
+    threadId: item.threadId,
+    runId: item.runId,
+    itemId: item.id,
+    providerThreadId: item.providerThreadId,
+    status: item.status,
+    kind: item.type,
+  };
+}
+
 function renderHistoricalMessage(
   message: OrchestrationV2HistoricalMessage,
   previous?: OrchestrationV2HistoricalMessage,
@@ -342,6 +373,7 @@ export function selectHistory(input: {
     message.kind === "user_message" && !message.usageLimitResume && !isCompactionCommand(message);
   tryAdd(messages.findLastIndex(isInstruction));
   tryAdd(messages.findLastIndex((message) => message.kind === "assistant_message"));
+  tryAdd(messages.findLastIndex((message) => message.kind === "todo_list"));
   tryAdd(messages.findIndex(isInstruction));
   tryAdd(
     messages.findLastIndex((message) => !isTurn(message) && !REFERENCE_KINDS.has(message.kind)),
