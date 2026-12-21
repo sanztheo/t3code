@@ -9,6 +9,7 @@ import appCss from "../../index.css?inline";
 import { fakeTimers, render } from "../../../test/render";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { makeThreadFixture } from "../../test-fixtures";
+import { SidebarChildToggle } from "./SidebarChildToggle";
 import { SortableThreadRow, type SidebarProviderEntry } from "./SidebarThreadRow";
 import { resolveSidebarRowLayout } from "./sidebarRowLayout";
 
@@ -176,6 +177,48 @@ describe("sidebar thread group", () => {
     expect(title.element().scrollWidth).toBeGreaterThan(title.element().clientWidth);
     expect(totalBox.left).toBeGreaterThanOrEqual(titleBox.right);
     expect(totalBox.right).toBeLessThanOrEqual(container.getBoundingClientRect().right);
+  });
+
+  it("shows the hover controls of a parent row beside its total, in the default sidebar", async () => {
+    using stack = new DisposableStack();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const container = document.createElement("div");
+    container.style.width = "256px";
+    const thread = {
+      ...runningSubagent("Solva 2027 · Chapitre 4 bis · Unifier par famille"),
+      tokenTotals: {
+        selfTokens: 1_000_000_000,
+        delegatedTokens: 540_000_000,
+        delegatedThreads: 12,
+        cachedTokens: 0,
+        byModel: {},
+      },
+    };
+    await using screen = await renderRow(
+      {
+        thread,
+        variant: "outline",
+        settlementSupported: true,
+        snoozeSupported: true,
+        childToggle: <SidebarChildToggle expanded={false} onToggle={vi.fn()} />,
+      },
+      { container },
+    );
+
+    const total = screen.getByText("1.54B", { exact: true });
+    const snooze = screen.getByRole("button", { name: "Snooze thread" });
+    const settle = screen.getByRole("button", { name: "Settle thread", exact: true });
+    await userEvent.hover(screen.getByTestId("sidebar-row-outline"));
+    const box = (locator: typeof total) => locator.element().getBoundingClientRect();
+    expect(box(snooze).left).toBeGreaterThanOrEqual(box(total).right);
+    expect(box(settle).right).toBeLessThanOrEqual(container.getBoundingClientRect().right);
+
+    // Leaving gives the room back at once, so a fading control would cover the total.
+    await userEvent.unhover(screen.getByTestId("sidebar-row-outline"));
+    expect(getComputedStyle(settle.element().parentElement!).opacity).toBe("0");
   });
 });
 

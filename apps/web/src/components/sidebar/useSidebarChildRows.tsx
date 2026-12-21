@@ -1,5 +1,4 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import * as Schema from "effect/Schema";
 
@@ -83,12 +82,9 @@ export function useSidebarChildRows(input: {
     connectorOffsetPx: (inFolder: boolean) =>
       inFolder ? FOLDER_PARENT_CONTENT_INSET_PX : PARENT_CONTENT_INSET_PX,
     toggleFor: (parentKey: string) => {
-      const children = tree.get(parentKey);
-      if (children === undefined) return undefined;
+      if (!tree.has(parentKey)) return undefined;
       return (
         <SidebarChildToggle
-          count={children.length}
-          anyWorking={children.some((node) => isThreadWorking(node.thread))}
           expanded={isExpanded(parentKey)}
           onToggle={() =>
             setCollapsedParentKeys((keys) =>
