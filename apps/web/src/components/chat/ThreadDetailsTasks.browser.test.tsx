@@ -1,0 +1,43 @@
+import { NodeId, PlanId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { expect, it } from "vite-plus/test";
+
+import "~/index.css";
+
+import { render } from "../../../test/render";
+import type { TaskListPlan } from "../../session-logic";
+import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+
+const plan: TaskListPlan = {
+  id: PlanId.make("plan"),
+  threadId: ThreadId.make("thread"),
+  runId: RunId.make("run"),
+  nodeId: NodeId.make("node"),
+  kind: "todo_list",
+  status: "active",
+  steps: [
+    { id: "1", text: "Say hello", status: "completed" },
+    { id: "2", text: "Count to three", status: "running" },
+    { id: "3", text: "Name a color", status: "pending" },
+    { id: "4", text: "Say goodbye", status: "running" },
+  ],
+};
+
+it("filters the expanded list by status and returns to every step", async () => {
+  await using screen = await render(<ThreadDetailsTasks plan={plan} compact={false} />);
+  const steps = () =>
+    [...document.querySelectorAll("[data-thread-details-task-list] li")].map(
+      (item) => item.textContent,
+    );
+  await screen.getByRole("button", { name: /Expand tasks/ }).click();
+  expect(steps()).toHaveLength(4);
+
+  const running = screen.getByRole("button", { name: "Running 2" });
+  await running.click();
+  await expect.element(running).toHaveAttribute("aria-pressed", "true");
+  expect(steps()).toEqual(["Running: Count to three", "Running: Say goodbye"]);
+
+  await running.click();
+  const all = screen.getByRole("button", { name: "Tasks 4" });
+  await expect.element(all).toHaveAttribute("aria-pressed", "true");
+  expect(steps()).toHaveLength(4);
+});
