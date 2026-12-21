@@ -29,6 +29,7 @@ import {
   handoffCoverage,
   type HistoricalAttachedContext,
   historicalMessage,
+  latestOpenTaskListMessage,
   limitCommandOutput,
   renderHistory,
   selectHistory,
@@ -801,12 +802,16 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
       );
       const coverage = handoffCoverage(input);
       const commented = new Map<string, OrchestrationV2TurnItem>();
+      const taskList = latestOpenTaskListMessage(
+        input.items.flatMap((item) => ("skipped" in item || "unread" in item ? [] : [item])),
+      );
       const selected = selectHistory({
         messages: input.items.flatMap((item) => {
           if ("skipped" in item || "unread" in item) return [];
-          const message = historicalMessage(
-            limitCommandOutput(withContextSources(item, attachmentsDir)),
-          );
+          const message =
+            item.id === taskList?.itemId
+              ? taskList
+              : historicalMessage(limitCommandOutput(withContextSources(item, attachmentsDir)));
           if (message === null) return [];
           if (hasAttachedContext(item)) commented.set(item.id, item);
           const run = item.runId === null ? undefined : runsById.get(item.runId);
