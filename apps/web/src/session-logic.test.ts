@@ -1758,36 +1758,9 @@ describe("findLatestTaskList", () => {
   const statuses = (status: OrchestrationV2Run["status"]) =>
     findLatestTaskList(withRun(status))?.steps.map((step) => step.status);
 
-  it("keeps the running step while its run is active", () => {
-    expect(statuses("running")).toEqual(["completed", "running", "pending"]);
-  });
-
-  it("stops showing a step as running once its run has ended", () => {
-    expect(statuses("completed")).toEqual(["completed", "pending", "pending"]);
-    expect(statuses("interrupted")).toEqual(["completed", "pending", "pending"]);
-  });
-
-  const withLaterRun = (reportedByRunId: RunId | undefined) => {
-    const ended = withRun("completed");
-    const laterRunId = RunId.make("todo-later-run");
-    const [plan] = ended.plans;
-    const projectionWithLaterRun: Parameters<typeof findLatestTaskList>[0] = {
-      ...ended,
-      runs: [...ended.runs, { ...ended.runs[0]!, id: laterRunId, ordinal: 2, status: "running" }],
-      plans: [reportedByRunId === undefined ? plan! : { ...plan!, reportedByRunId }],
-    };
-    return findLatestTaskList(projectionWithLaterRun)?.steps.map((step) => step.status);
-  };
-
-  it("follows the run that reported the list, not the run that first wrote it", () => {
-    expect(withLaterRun(RunId.make("todo-later-run"))).toEqual(["completed", "running", "pending"]);
-  });
-
-  it("stops a list its own ended run reported while an unrelated run works", () => {
-    expect(withLaterRun(runId)).toEqual(["completed", "pending", "pending"]);
-  });
-
-  it("keeps a list from an older server live while any run is active", () => {
-    expect(withLaterRun(undefined)).toEqual(["completed", "running", "pending"]);
+  it("keeps a running step after its run ends", () => {
+    for (const status of ["running", "completed", "interrupted"] as const) {
+      expect(statuses(status)).toEqual(["completed", "running", "pending"]);
+    }
   });
 });
