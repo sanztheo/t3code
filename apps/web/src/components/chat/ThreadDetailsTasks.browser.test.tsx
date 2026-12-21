@@ -41,3 +41,36 @@ it("filters the expanded list by status and returns to every step", async () => 
   await expect.element(all).toHaveAttribute("aria-pressed", "true");
   expect(steps()).toHaveLength(4);
 });
+
+it("keeps the chosen filter while the agent rewrites the list", async () => {
+  const withStatuses = (...statuses: ReadonlyArray<"pending" | "running" | "completed">) => (
+    <ThreadDetailsTasks
+      plan={{
+        ...plan,
+        threadId: ThreadId.make("rewritten"),
+        steps: statuses.map((status, index) => ({
+          id: String(index),
+          text: `Step ${index}`,
+          status,
+        })),
+      }}
+      compact={false}
+    />
+  );
+  await using screen = await render(withStatuses("pending", "pending"));
+  await screen.getByRole("button", { name: /Expand tasks/ }).click();
+  await screen.getByRole("button", { name: "Pending 2" }).click();
+
+  await screen.rerender(withStatuses("running", "running"));
+  await expect
+    .element(screen.getByRole("button", { name: "Pending 0" }))
+    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(screen.getByText("Nothing under these filters")).toBeVisible();
+
+  await screen.rerender(null);
+  await screen.rerender(withStatuses("running", "pending"));
+  await expect
+    .element(screen.getByRole("button", { name: "Pending 1" }))
+    .toHaveAttribute("aria-pressed", "true");
+  expect(document.querySelectorAll("[data-thread-details-task-list] li")).toHaveLength(1);
+});
