@@ -757,6 +757,21 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.isNull(bare.extraArgs?.["plugin-dir"]);
   });
 
+  it("turns Claude's task tools on unless the instance sets them", () => {
+    const appThread = {
+      lineage: {
+        parentThreadId: null,
+        relationshipToParent: null,
+        rootThreadId: ThreadId.make("t"),
+      },
+    };
+    const taskTools = (environment: NodeJS.ProcessEnv) =>
+      ClaudeAdapter.claudeQueryEnvironment(environment, appThread, undefined)
+        .CLAUDE_CODE_ENABLE_TODO_TOOLS;
+    assert.equal(taskTools({ PATH: "/bin" }), "1");
+    assert.equal(taskTools({ CLAUDE_CODE_ENABLE_TODO_TOOLS: "0" }), "0");
+  });
+
   it("makes a resumed Claude session wait for its MCP servers before the first request", () => {
     const appThread = {
       lineage: {
@@ -2353,6 +2368,7 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
         );
         assert.deepStrictEqual((yield* opened()).env, {
           PATH: "/usr/bin",
+          CLAUDE_CODE_ENABLE_TODO_TOOLS: "1",
           CLAUDE_CODE_ENABLE_CFC: "1",
         });
         assert.deepStrictEqual(sharedEnv, { PATH: "/usr/bin" });
