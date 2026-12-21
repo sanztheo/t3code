@@ -1,7 +1,7 @@
 import type { OrchestrationV2PlanStep } from "@t3tools/contracts/orchestrationV2";
 import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon, ListIcon } from "lucide-react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
-import { useState } from "react";
+import { create } from "zustand";
 
 import { textDirection } from "~/textDirection";
 import { cn } from "../../lib/utils";
@@ -24,6 +24,24 @@ const FILTER_ORDER = [
   "completed",
 ] as const satisfies ReadonlyArray<StepStatus>;
 
+interface TasksView {
+  readonly expanded: boolean;
+  readonly filter: TaskFilter;
+}
+const DEFAULT_VIEW: TasksView = { expanded: false, filter: "all" };
+
+// Kept outside the component: the section unmounts when the list empties, the card switches
+// between inline and popover, or its neighbors regroup, and the user's choice must outlive that.
+const useTasksViewStore = create<{ readonly byThread: Readonly<Record<string, TasksView>> }>()(
+  () => ({ byThread: {} }),
+);
+
+function updateTasksView(threadId: string, change: Partial<TasksView>) {
+  useTasksViewStore.setState(({ byThread }) => ({
+    byThread: { ...byThread, [threadId]: { ...(byThread[threadId] ?? DEFAULT_VIEW), ...change } },
+  }));
+}
+
 function StepIcon({ status }: { readonly status: StepStatus }) {
   return status === "completed" ? (
     <CheckIcon className="text-success" />
@@ -44,16 +62,20 @@ export function ThreadDetailsTasks({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [expanded, setExpanded] = useState(false);
-  const [filter, setFilter] = useState<TaskFilter>("all");
+  const { expanded, filter } = useTasksViewStore(
+    (state) => state.byThread[plan.threadId] ?? DEFAULT_VIEW,
+  );
   const counts = { running: 0, pending: 0, completed: 0 } satisfies Record<StepStatus, number>;
   for (const step of plan.steps) counts[step.status] += 1;
   const done = counts.completed;
-  // A filter whose last step changed status falls back to the whole list.
-  const activeFilter = filter !== "all" && counts[filter] === 0 ? "all" : filter;
   const current =
     plan.steps.find((step) => step.status === "running") ??
     plan.steps.find((step) => step.status === "pending");
+  const shownSteps = expanded
+    ? plan.steps.filter((step) => filter === "all" || step.status === filter)
+    : current
+      ? [current]
+      : [];
   const count = (
     <span
       className={cn(
@@ -102,7 +124,7 @@ export function ThreadDetailsTasks({
               ? gt`Collapse tasks, ${{ done }} of ${{ total: plan.steps.length }} completed`
               : gt`Expand tasks, ${{ done }} of ${{ total: plan.steps.length }} completed`
           }
-          onClick={() => setExpanded((value) => !value)}
+          onClick={() => updateTasksView(plan.threadId, { expanded: !expanded })}
         >
           {count}
           <ChevronDownIcon
@@ -139,7 +161,7 @@ export function ThreadDetailsTasks({
         >
           {(["all", ...FILTER_ORDER] as const).map((status) => {
             const label = status === "all" ? gt`Tasks` : m(STATUS_LABEL[status]);
-            const pressed = activeFilter === status;
+            const pressed = filter === status;
             return (
               <Button
                 key={status}
@@ -148,8 +170,8 @@ export function ThreadDetailsTasks({
                 title={label}
                 aria-pressed={pressed}
                 data-pressed={pressed ? "" : undefined}
-                disabled={status !== "all" && counts[status] === 0}
-                onClick={() => setFilter(pressed || status === "all" ? "all" : status)}
+                disabled={status !== "all" && !pressed && counts[status] === 0}
+                onClick={() => updateTasksView(plan.threadId, { filter: pressed ? "all" : status })}
               >
                 {status === "all" ? <ListIcon /> : <StepIcon status={status} />}
                 <span className="sr-only">{label} </span>
@@ -165,17 +187,12 @@ export function ThreadDetailsTasks({
         data-thread-details-task-list
         className="relative flex max-h-48 flex-col overflow-y-auto text-xs"
       >
-        {!expanded && !current ? (
-          <li className="px-2.5 py-1 text-muted-foreground/60">{gt`All done`}</li>
+        {shownSteps.length === 0 ? (
+          <li className="px-2.5 py-1 text-muted-foreground/60">
+            {expanded ? gt`Nothing under these filters` : gt`All done`}
+          </li>
         ) : null}
-        {(expanded
-          ? activeFilter === "all"
-            ? plan.steps
-            : plan.steps.filter((step) => step.status === activeFilter)
-          : current
-            ? [current]
-            : []
-        ).map((step) => (
+        {shownSteps.map((step) => (
           <li key={step.id} className="flex min-w-0 items-start gap-2 px-2.5 py-1">
             <span aria-hidden className="flex h-4 shrink-0 items-center [&>svg]:size-3.5">
               <StepIcon status={step.status} />
