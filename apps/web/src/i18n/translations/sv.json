@@ -12658,16 +12658,6 @@
   "18865b1ff5d8d40d": "Annars startar agenterna den första gången de använder ett av dess verktyg. Slå på det för en server som bevakar filer eller öppnar en port.",
   "2339dc7cd587308f": "Fäll ihop undertrådar",
   "2184c647b18465b5": "Fäll ut undertrådar",
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " undertråd"],
-        "other": [["count"], " undertrådar"]
-      }
-    ]
-  ],
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "4e2074d00b32859a": [["share"], " lästa från cache"],
   "c9b69a1ffc249075": "Den här chatten",

@@ -13711,16 +13711,6 @@
   "18865b1ff5d8d40d": "W przeciwnym razie agenci uruchamiają go przy pierwszym użyciu jednego z jego narzędzi. Włącz dla serwera, który obserwuje pliki lub otwiera port.",
   "2339dc7cd587308f": "Collapse child threads",
   "2184c647b18465b5": "Expand child threads",
-  "8501e93faa145ee7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " child"],
-        "other": [["count"], " children"]
-      }
-    ]
-  ],
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "4e2074d00b32859a": [["share"], " cache reads"],
   "c9b69a1ffc249075": "This chat",
