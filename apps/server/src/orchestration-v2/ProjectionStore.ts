@@ -470,6 +470,8 @@ const HANDOFF_HISTORY_ITEM_TYPES = [
 ] as const satisfies ReadonlyArray<OrchestrationV2TurnItem["type"]>;
 
 const HANDOFF_HISTORY_ITEM_TYPES_LIST = `(${HANDOFF_HISTORY_ITEM_TYPES.map((type) => `'${type}'`).join(",")})`;
+// A provider switch also carries the newest open task list, so the next agent can keep it.
+const SWITCH_HISTORY_ITEM_TYPES_LIST = `(${[...HANDOFF_HISTORY_ITEM_TYPES, "todo_list"].map((type) => `'${type}'`).join(",")})`;
 
 const HANDOFF_TOOL_ITEM_TYPES: ReadonlySet<string> = new Set([
   "command_execution",
@@ -8741,7 +8743,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           if (!threads.length) return yield* new ProjectionStoreThreadNotFoundError({ threadId });
         }
         if (runIds?.length === 0) return;
-        const eligible = sql`type IN ${sql.literal(HANDOFF_HISTORY_ITEM_TYPES_LIST)}`;
+        const eligibleTypes =
+          mode === "switch" ? SWITCH_HISTORY_ITEM_TYPES_LIST : HANDOFF_HISTORY_ITEM_TYPES_LIST;
+        const eligible = sql`type IN ${sql.literal(eligibleTypes)}`;
         if (!("leaveOut" in options)) {
           const keys = yield* sql<{ readonly rowid: number; readonly bytes: number }>`
             SELECT rowid, octet_length(payload_json) AS bytes
