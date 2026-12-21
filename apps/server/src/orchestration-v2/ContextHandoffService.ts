@@ -24,6 +24,7 @@ import {
   handoffByteCap,
   handoffCoverage,
   historicalMessage,
+  latestOpenTaskListMessage,
   limitCommandOutput,
   renderHistory,
   selectHistory,
@@ -672,10 +673,16 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
         ...input,
         threadId: input.sourceThreadId ?? input.threadId,
       });
+      const taskList = latestOpenTaskListMessage(
+        input.items.flatMap((item) => ("skipped" in item || "unread" in item ? [] : [item])),
+      );
       const selected = selectHistory({
         messages: input.items.flatMap((item) => {
           if ("skipped" in item || "unread" in item) return [];
-          const message = historicalMessage(limitCommandOutput(withContextSources(item)));
+          const message =
+            item.id === taskList?.itemId
+              ? taskList
+              : historicalMessage(limitCommandOutput(withContextSources(item)));
           if (message === null) return [];
           const run = item.runId === null ? undefined : runsById.get(item.runId);
           if (!run) return [message];

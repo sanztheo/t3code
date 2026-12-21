@@ -11405,11 +11405,41 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           ),
         );
 
+        const todoId = TurnItemId.make("item:provider-switch-history:todo");
+        yield* store.apply({
+          id: EventId.make("event:provider-switch-history:4"),
+          type: "turn-item.updated",
+          threadId,
+          runId: run1,
+          occurredAt: at,
+          payload: {
+            id: todoId,
+            threadId,
+            runId: run1,
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 4,
+            type: "todo_list",
+            status: "completed",
+            title: null,
+            planId: PlanId.make("plan:provider-switch-history"),
+            steps: [{ id: "step-1", text: "Keep going", status: "pending" }],
+            startedAt: at,
+            completedAt: at,
+            updatedAt: at,
+          },
+        });
+
         const run1Items = yield* store.getProviderSwitchHistory(threadId, [run1]);
-        assert.lengthOf(run1Items, 2);
+        assert.lengthOf(run1Items, 3);
         assert.equal(run1Items[0]?.id, msgId);
         assert.isFalse("skipped" in run1Items[0]!);
         assert.deepEqual(run1Items[1], { id: reasoningId, skipped: true });
+        assert.equal(run1Items[2]?.id, todoId);
+        assert.isFalse("skipped" in run1Items[2]!);
         assert.deepEqual(yield* store.getProviderSwitchHistory(threadId, []), []);
         // Exceeds SQLite's default 32,766 bound-parameter limit.
         const manyRunIds = [
