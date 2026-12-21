@@ -1,5 +1,5 @@
 import type { OrchestrationV2PlanStep } from "@t3tools/contracts/orchestrationV2";
-import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon, ListIcon } from "lucide-react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
 
@@ -16,6 +16,24 @@ const STATUS_LABEL = {
   completed: msg("Completed"),
 } satisfies Record<OrchestrationV2PlanStep["status"], string | Msg>;
 
+type StepStatus = OrchestrationV2PlanStep["status"];
+type TaskFilter = StepStatus | "all";
+const FILTER_ORDER = [
+  "running",
+  "pending",
+  "completed",
+] as const satisfies ReadonlyArray<StepStatus>;
+
+function StepIcon({ status }: { readonly status: StepStatus }) {
+  return status === "completed" ? (
+    <CheckIcon className="text-success" />
+  ) : status === "running" ? (
+    <CircleDotIcon className="text-primary" />
+  ) : (
+    <CircleIcon className="text-muted-foreground/40" />
+  );
+}
+
 /** The agent's latest task list; collapsed, or in a short card, it keeps only the current step. */
 export function ThreadDetailsTasks({
   plan,
@@ -27,7 +45,12 @@ export function ThreadDetailsTasks({
   const gt = useGT();
   const m = useMessages();
   const [expanded, setExpanded] = useState(false);
-  const done = plan.steps.filter((step) => step.status === "completed").length;
+  const [filter, setFilter] = useState<TaskFilter>("all");
+  const counts = { running: 0, pending: 0, completed: 0 } satisfies Record<StepStatus, number>;
+  for (const step of plan.steps) counts[step.status] += 1;
+  const done = counts.completed;
+  // A filter whose last step changed status falls back to the whole list.
+  const activeFilter = filter !== "all" && counts[filter] === 0 ? "all" : filter;
   const current =
     plan.steps.find((step) => step.status === "running") ??
     plan.steps.find((step) => step.status === "pending");
@@ -89,6 +112,55 @@ export function ThreadDetailsTasks({
         </Button>
       }
     >
+      <div aria-hidden className="mx-2.5 mb-2 flex h-0.75 gap-0.5 overflow-hidden rounded-full">
+        {FILTER_ORDER.map((status) =>
+          counts[status] > 0 ? (
+            <div
+              key={status}
+              className={cn(
+                "h-full",
+                status === "completed"
+                  ? "bg-success"
+                  : status === "running"
+                    ? "bg-primary"
+                    : "bg-muted-foreground/35",
+              )}
+              style={{ flexGrow: counts[status] }}
+            />
+          ) : null,
+        )}
+      </div>
+      {expanded ? (
+        <div
+          role="group"
+          aria-labelledby="thread-details-tasks-heading"
+          data-thread-details-task-filters
+          className="flex gap-1 px-2.5 pb-1.5"
+        >
+          {(["all", ...FILTER_ORDER] as const).map((status) => {
+            const label = status === "all" ? gt`Tasks` : m(STATUS_LABEL[status]);
+            const pressed = activeFilter === status;
+            return (
+              <Button
+                key={status}
+                variant="ghost-muted"
+                size="micro"
+                title={label}
+                aria-pressed={pressed}
+                data-pressed={pressed ? "" : undefined}
+                disabled={status !== "all" && counts[status] === 0}
+                onClick={() => setFilter(pressed || status === "all" ? "all" : status)}
+              >
+                {status === "all" ? <ListIcon /> : <StepIcon status={status} />}
+                <span className="sr-only">{label} </span>
+                <span className="tabular-nums">
+                  {status === "all" ? plan.steps.length : counts[status]}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      ) : null}
       <ul
         data-thread-details-task-list
         className="relative flex max-h-48 flex-col overflow-y-auto text-xs"
@@ -96,26 +168,17 @@ export function ThreadDetailsTasks({
         {!expanded && !current ? (
           <li className="px-2.5 py-1 text-muted-foreground/60">{gt`All done`}</li>
         ) : null}
-        {(expanded ? plan.steps : current ? [current] : []).map((step) => (
+        {(expanded
+          ? activeFilter === "all"
+            ? plan.steps
+            : plan.steps.filter((step) => step.status === activeFilter)
+          : current
+            ? [current]
+            : []
+        ).map((step) => (
           <li key={step.id} className="flex min-w-0 items-start gap-2 px-2.5 py-1">
-            <span
-              aria-hidden
-              className={cn(
-                "flex h-4 shrink-0 items-center [&>svg]:size-3.5",
-                step.status === "completed"
-                  ? "text-success"
-                  : step.status === "running"
-                    ? "text-primary"
-                    : "text-muted-foreground/40",
-              )}
-            >
-              {step.status === "completed" ? (
-                <CheckIcon />
-              ) : step.status === "running" ? (
-                <CircleDotIcon />
-              ) : (
-                <CircleIcon />
-              )}
+            <span aria-hidden className="flex h-4 shrink-0 items-center [&>svg]:size-3.5">
+              <StepIcon status={step.status} />
             </span>
             <span
               className={cn(
