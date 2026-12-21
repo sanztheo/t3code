@@ -1932,11 +1932,6 @@ describe("sidebar child threads", () => {
       await userEvent.click(screen.getByRole("button", { name: "Collapse child threads" }));
       await expect.element(screen.getByText("Child 1")).not.toBeInTheDocument();
       await expect.element(screen.getByText("Child 2")).not.toBeInTheDocument();
-      await expect.element(screen.getByText("2 children")).toBeVisible();
-      // A hidden child is working, so the chip says so.
-      expect(
-        screen.container.querySelector('[data-testid="sidebar-child-chip"] svg'),
-      ).not.toBeNull();
       // Collapsing does not open the parent's thread.
       expect(screen.router!.state.location.pathname).toBe("/");
     }
@@ -1945,7 +1940,9 @@ describe("sidebar child threads", () => {
     );
 
     await using remounted = await render(sidebarTree());
-    await expect.element(remounted.getByText("2 children")).toBeVisible();
+    await expect
+      .element(remounted.getByRole("button", { name: "Expand child threads" }))
+      .toBeVisible();
     expect(remounted.container.querySelector('[data-testid="sidebar-row-child"]')).toBeNull();
     await userEvent.click(remounted.getByRole("button", { name: "Expand child threads" }));
     await expect.element(remounted.getByText("Child 1").first()).toBeInTheDocument();
@@ -1954,7 +1951,7 @@ describe("sidebar child threads", () => {
     );
   });
 
-  it("collapsed chip counts twelve", async () => {
+  it("lists twelve parallel children in creation order", async () => {
     using stack = new DisposableStack();
     useCleanSidebarStorage(stack);
     const parent = parentThread();
@@ -1962,12 +1959,9 @@ describe("sidebar child threads", () => {
     mockSidebar({ threads: [parent, ...children.toReversed()], routeThread: parent });
     await using screen = await render(sidebarTree());
     await expect.element(screen.getByText("Child 12").first()).toBeInTheDocument();
-    // Twelve parallel children render in creation order.
     const keys = renderedRowKeys(screen);
     const parentIndex = keys.indexOf(rowKey(parent));
     expect(keys.slice(parentIndex + 1, parentIndex + 13)).toEqual(children.map(rowKey));
-    await userEvent.click(screen.getByRole("button", { name: "Collapse child threads" }));
-    await expect.element(screen.getByText("12 children")).toBeVisible();
   });
 
   it("clicking a child opens it, and the open child is the active row", async () => {

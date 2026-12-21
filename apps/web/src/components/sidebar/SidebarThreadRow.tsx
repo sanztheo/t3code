@@ -1963,8 +1963,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : "[contain-intrinsic-size:auto_--spacing(9)]",
     );
     // Outline rows show no time, so the hover controls take their own room instead of covering
-    // the traits at the end of the line.
-    const controlsTakeRoom = outline && "group-any-hover/sidebar-row:static";
+    // the traits at the end of the line. That room goes at once when the pointer leaves, so a
+    // fade would draw them over the token total.
+    const controlsTakeRoom = outline && "group-any-hover/sidebar-row:static transition-none";
     // The label only steps aside for a control that takes its place. A child row has none.
     const hoverControlRenders =
       !isChild &&
@@ -2124,6 +2125,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   className={cn(
                     "inline-flex justify-end tabular-nums text-secondary-label transition-opacity",
                     hoverControlRenders && "group-any-hover/sidebar-row:opacity-0",
+                    outline && "transition-none",
                     // Snooze and Settle are wider than the time, so they take its place instead of
                     // covering the title. Hidden, it must not take their clicks.
                     hoverControlRenders &&
