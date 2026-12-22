@@ -228,7 +228,7 @@ const make = Effect.gen(function* () {
     const launch = item.status === "completed" ? backgroundLaunch(item.output) : null;
     let command = commands.get(item.id);
     if (command === undefined) {
-      if (!active && launch === null && !restored) return false;
+      if (!active && !restored) return false;
       const startedAt = DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
       command = {
         itemId: item.id,
@@ -611,18 +611,23 @@ const make = Effect.gen(function* () {
     return waiting;
   });
 
-  /** Forgets what can no longer change once it is saved. */
-  const forget = (waiting: ReadonlyMap<ThreadId, number>, now: number) => {
-    for (const command of commands.values()) {
-      if (command.end === null) continue;
+  /** Forgets what ended once its last row is saved. */
+  const forget = (
+    waiting: ReadonlyMap<ThreadId, number>,
+    ended: {
+      readonly commands: ReadonlyArray<AgentCommand>;
+      readonly actions: ReadonlyArray<AnnouncedAction>;
+    },
+  ) => {
+    for (const command of ended.commands) {
       const listThreadId = listThreads.get(command.threadId);
       if (listThreadId !== undefined && waiting.has(listThreadId)) continue;
       commands.delete(command.itemId);
       over.add(command.itemId);
       dropOldest(over);
     }
-    for (const action of actions.values()) {
-      if (action.closed || waiting.has(action.threadId) || !isFinal(action, now)) continue;
+    for (const action of ended.actions) {
+      if (waiting.has(action.threadId)) continue;
       action.closed = true;
       action.command = null;
     }
@@ -720,14 +725,20 @@ const make = Effect.gen(function* () {
     const rows = new Map<ThreadId, Array<ThreadAction>>();
     const add = (threadId: ThreadId, row: ThreadAction) =>
       rows.set(threadId, [...(rows.get(threadId) ?? []), row]);
+    // An event can end a command while its row is being saved, which is for the next pass to tell.
+    const endedActions = [...actions.values()].filter(
+      (action) => !action.closed && isFinal(action, now),
+    );
     for (const action of actions.values()) {
       if (!action.closed) add(action.threadId, actionRow(action, now));
     }
+    const endedCommands: Array<AgentCommand> = [];
     for (const command of commands.values()) {
-      if (command.announced || !isLong(command, now)) continue;
-      const listThreadId = yield* listThreadOf(command.threadId);
-      if (listThreadId === null || (yield* checkShownRun(command, listThreadId))) continue;
-      add(listThreadId, commandRow(command));
+      const listThreadId =
+        command.announced || !isLong(command, now) ? null : yield* listThreadOf(command.threadId);
+      const shown = listThreadId !== null && !(yield* checkShownRun(command, listThreadId));
+      if (shown) add(listThreadId, commandRow(command));
+      if (command.end !== null) endedCommands.push(command);
     }
     for (const [threadId, all] of rows) {
       const running = all.filter(({ state }) => state === "running");
@@ -736,7 +747,7 @@ const make = Effect.gen(function* () {
       rows.set(threadId, all.filter((row) => !hidden.has(row)));
     }
     const waiting = yield* saveRows(rows, now);
-    forget(waiting, now);
+    forget(waiting, { commands: endedCommands, actions: endedActions });
     return nextLook(waiting, now);
   }).pipe(
     Effect.catchCause((cause) =>
