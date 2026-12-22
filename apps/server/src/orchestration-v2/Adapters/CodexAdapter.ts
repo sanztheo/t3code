@@ -156,6 +156,7 @@ import {
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as WindowsProcessEnvironment from "../../process/windowsProcessEnvironment.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
+import { actionEnvironment } from "../../actions/actionProgram.ts";
 import { ServerConfig } from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -1938,6 +1939,7 @@ function codexMcpServerNames(config: {
 }
 
 function codexThreadRuntimeParams(input: {
+  readonly actionEnvironment: Readonly<Record<string, string>> | undefined;
   readonly threadId: ThreadId | null;
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
   readonly mcpServerNames?: CodexMcpServerNames;
@@ -2007,9 +2009,10 @@ function codexThreadRuntimeParams(input: {
             // The workspace's own variables, such as the GitHub login for its repository. Protocol
             // logging redacts keys that end in a secret's name, as `GH_TOKEN` does.
             ...Object.fromEntries(
-              Object.entries(ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy)).map(
-                ([name, value]) => [`shell_environment_policy.set.${name}`, value],
-              ),
+              Object.entries({
+                ...ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy),
+                ...input.actionEnvironment,
+              }).map(([name, value]) => [`shell_environment_policy.set.${name}`, value]),
             ),
             // Codex starts the user's stdio MCP servers per thread, outside the shell policy.
             ...Object.fromEntries(
@@ -2570,6 +2573,11 @@ export const createCodexAdapter = Effect.fn("CodexAdapter.createCodexAdapter")(f
     sampleUsage: yield* CodexSampleUsage.CodexSampleUsage,
     continuationRequests,
     watchCommandStops: portDiscovery.watchAgentCommandStops,
+    actionEnvironment: actionEnvironment(
+      serverConfig.stateDir,
+      yield* Path.Path,
+      yield* HostProcess.Platform,
+    ),
     ...hooks,
     ...(viewedIdlePolicy ? { viewedIdlePolicy } : {}),
   });
@@ -2602,6 +2610,8 @@ export interface CodexAdapterOptions {
       request: ProviderContinuationRequests.ProviderContinuationRequest,
     ) => Effect.Effect<void>;
   };
+  /** What lets a thread's tools announce themselves to T3 Code. */
+  readonly actionEnvironment?: Readonly<Record<string, string>>;
   /** Omitting this reports a command the user stopped as one that finished by itself. */
   readonly watchCommandStops?: PortScanner.PortDiscovery["Service"]["watchAgentCommandStops"];
 }
@@ -9582,6 +9592,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               yield* resumeNativeThread(threadId, mcpServerNames, {
                 excludeTurns: true,
                 ...codexThreadRuntimeParams({
+                  actionEnvironment: adapterOptions.actionEnvironment,
                   backgroundCompaction: asyncCompaction,
                   lateBackgroundCompaction: supportsCompactionThreshold,
                   mcpToolRefresh: supportsMcpToolRefresh,
@@ -10065,6 +10076,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   resumeNativeThread(threadId, mcpServerNames, {
                     excludeTurns: true,
                     ...codexThreadRuntimeParams({
+                      actionEnvironment: adapterOptions.actionEnvironment,
                       backgroundCompaction,
                       lateBackgroundCompaction: supportsCompactionThreshold,
                       mcpToolRefresh: supportsMcpToolRefresh,
@@ -10276,6 +10288,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 client
                   .request("thread/start", {
                     ...codexThreadRuntimeParams({
+                      actionEnvironment: adapterOptions.actionEnvironment,
                       backgroundCompaction,
                       lateBackgroundCompaction: supportsCompactionThreshold,
                       mcpToolRefresh: supportsMcpToolRefresh,
@@ -10340,6 +10353,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               const resume = resumeNativeThread(nativeThreadId, mcpServerNames, {
                 excludeTurns: true,
                 ...codexThreadRuntimeParams({
+                  actionEnvironment: adapterOptions.actionEnvironment,
                   backgroundCompaction: asyncCompaction,
                   lateBackgroundCompaction: supportsCompactionThreshold,
                   mcpToolRefresh: supportsMcpToolRefresh,
@@ -11716,6 +11730,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 yield* resumeNativeThread(threadId, mcpServerNames, {
                   excludeTurns: true,
                   ...codexThreadRuntimeParams({
+                    actionEnvironment: adapterOptions.actionEnvironment,
                     backgroundCompaction: asyncCompaction,
                     lateBackgroundCompaction: supportsCompactionThreshold,
                     mcpToolRefresh: supportsMcpToolRefresh,
@@ -11782,6 +11797,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 excludeTurns: true,
                 ...(boundary.lastTurnId === undefined ? {} : { lastTurnId: boundary.lastTurnId }),
                 ...codexThreadRuntimeParams({
+                  actionEnvironment: adapterOptions.actionEnvironment,
                   backgroundCompaction: forkBackgroundCompaction,
                   lateBackgroundCompaction: supportsCompactionThreshold,
                   mcpToolRefresh: supportsMcpToolRefresh,
