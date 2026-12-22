@@ -411,6 +411,11 @@ it.layer(layerTest)("ActionWatchReactor", (it) => {
       Effect.gen(function* () {
         const kit = yield* setup("blame");
         yield* kit.startReactor;
+        /** By name: a command may get its own row before the tool below it starts. */
+        const pollTool = (title: string, ready: (row: ThreadAction) => boolean) =>
+          kit
+            .pollUntil((found) => found.some((row) => row.title === title && ready(row)))
+            .pipe(Effect.map((found) => found.find((row) => row.title === title)));
         yield* kit.script("one.sh", `A=$(action start One); wait_for_test; action end "$A" ok`);
         yield* kit.script(
           "two.sh",
@@ -420,13 +425,14 @@ it.layer(layerTest)("ActionWatchReactor", (it) => {
         const both = yield* kit.run("task6", "./one.sh && ./two.sh", {
           CODEX_TOOL_CALL_ID: "call-2",
         });
-        yield* kit.pollUntil((found) => found.length === 1);
+        yield* pollTool("One", () => true);
         yield* both.goOn;
-        yield* kit.pollUntil((found) => found.length === 2);
+        yield* pollTool("Two", () => true);
         yield* both.goOn;
         yield* both.ended;
         yield* kit.command("both", "failed", { nativeId: "call-2", exitCode: 1 });
-        const told = yield* kit.pollUntil((found) => found[1]?.exitCode === 1);
+        yield* pollTool("Two", (row) => row.exitCode === 1);
+        const told = yield* kit.rows;
         assert.deepEqual(
           told.map(({ title, state }) => [title, state]),
           [
@@ -441,14 +447,14 @@ it.layer(layerTest)("ActionWatchReactor", (it) => {
         );
         yield* kit.command("bench", "running", { nativeId: "call-3" });
         const bench = yield* kit.run("task7", "./bench.sh", { CODEX_TOOL_CALL_ID: "call-3" });
-        yield* kit.pollUntil((found) => found.length === 3);
+        yield* pollTool("Bench", () => true);
         yield* kit.command("bench", "interrupted", { nativeId: "call-3" });
         yield* bench.goOn;
-        yield* kit.pollUntil((found) => found[2]?.step === "Cleanup");
+        yield* pollTool("Bench", (row) => row.step === "Cleanup");
         yield* bench.goOn;
         yield* bench.ended;
-        const stopped = yield* kit.pollUntil((found) => found[2]?.state !== "running");
-        assert.equal(stopped[2]?.state, "stopped");
+        const stopped = yield* pollTool("Bench", (row) => row.state !== "running");
+        assert.equal(stopped?.state, "stopped");
       }),
   );
 
