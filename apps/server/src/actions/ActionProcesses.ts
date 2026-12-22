@@ -74,7 +74,10 @@ const make = Effect.gen(function* () {
         timeout: PROBE_TIMEOUT,
         maxOutputBytes: PROBE_MAX_BYTES,
       })
-      .pipe(Effect.map(({ stdout }) => parseLsof(stdout)));
+      .pipe(
+        Effect.map(({ stdout }) => parseLsof(stdout)),
+        Effect.orElseSucceed(() => new Map<number, string>()),
+      );
   };
 
   const proc = Effect.fnUntraced(function* (pids: ReadonlyArray<number> | undefined) {
@@ -96,7 +99,7 @@ const make = Effect.gen(function* () {
       { concurrency: 16 },
     );
     return new Map(found.flat());
-  });
+  }, Effect.orElseSucceed(() => new Map<number, string>()));
 
   return ActionProcesses.of({
     table:
@@ -120,9 +123,7 @@ const make = Effect.gen(function* () {
             ),
     tasks: Effect.fn("ActionProcesses.tasks")(function* (pids) {
       if (platform === "win32" || pids?.length === 0) return new Map<number, string>();
-      const read: Effect.Effect<ReadonlyMap<number, string>, unknown> =
-        platform === "linux" ? proc(pids) : lsof(pids);
-      return yield* read.pipe(Effect.orElseSucceed(() => new Map<number, string>()));
+      return yield* platform === "linux" ? proc(pids) : lsof(pids);
     }),
   });
 });

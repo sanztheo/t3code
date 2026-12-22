@@ -21,7 +21,12 @@ import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
-import { backgroundEnd, backgroundLaunch, ciRunIntents, printedRunIds } from "../ciRuns/ciRunDetector.ts";
+import {
+  backgroundEnd,
+  backgroundLaunch,
+  ciRunIntents,
+  printedRunIds,
+} from "../ciRuns/ciRunDetector.ts";
 import { readCommandOutput } from "../ciRuns/commandOutputFile.ts";
 import * as ServerConfig from "../config.ts";
 import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
@@ -279,7 +284,8 @@ const make = Effect.gen(function* () {
     now: number,
   ) {
     const shownAt = command.startedAt + SHOWN_AFTER_MS;
-    command.lookAt = now < shownAt ? Math.min(shownAt, now + LOOK_INTERVAL_MS) : now + LOOK_INTERVAL_MS;
+    command.lookAt =
+      now < shownAt ? Math.min(shownAt, now + LOOK_INTERVAL_MS) : now + LOOK_INTERVAL_MS;
     const read = yield* readOutput(output.file, output.offset);
     if (read !== null && read.text !== "") {
       const text = output.kept + read.text;
@@ -554,7 +560,10 @@ const make = Effect.gen(function* () {
 
   const save = Effect.fn("ActionWatchReactor.save")(function* (
     threadId: ThreadId,
-    changes: { readonly actions: ReadonlyArray<ThreadAction>; readonly removed: ReadonlyArray<string> },
+    changes: {
+      readonly actions: ReadonlyArray<ThreadAction>;
+      readonly removed: ReadonlyArray<string>;
+    },
   ) {
     yield* engine.dispatch({
       type: "thread.actions.sync",
@@ -595,7 +604,9 @@ const make = Effect.gen(function* () {
       const done = yield* save(threadId, { actions: changed, removed }).pipe(
         Effect.as(true),
         Effect.catchCause((cause) =>
-          logFailure("saving a thread's actions failed", { threadId })(cause).pipe(Effect.as(false)),
+          logFailure("saving a thread's actions failed", { threadId })(cause).pipe(
+            Effect.as(false),
+          ),
         ),
       );
       saved.set(threadId, before);
@@ -746,7 +757,10 @@ const make = Effect.gen(function* () {
       const running = all.filter(({ state }) => state === "running");
       if (running.length <= RUNNING_SHOWN_MAX) continue;
       const hidden = new Set(running.slice(0, -RUNNING_SHOWN_MAX));
-      rows.set(threadId, all.filter((row) => !hidden.has(row)));
+      rows.set(
+        threadId,
+        all.filter((row) => !hidden.has(row)),
+      );
     }
     const waiting = yield* saveRows(rows, now);
     forget(waiting, { commands: endedCommands, actions: endedActions });
