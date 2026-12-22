@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- FileSystem has no flag to refuse links and pipes.
 import * as NodeFSP from "node:fs/promises";
 
 import * as Effect from "effect/Effect";
