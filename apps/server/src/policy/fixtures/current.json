@@ -97,6 +97,7 @@
       ],
       "locked": true
     },
+    "solvaUsageLink": { "value": "", "locked": true },
     "sourceControlHosts": { "value": {}, "locked": true },
     "sourceControlWriterModelSelection": { "value": null, "locked": true },
     "sourceControlWritingStyle": {

@@ -20,6 +20,7 @@ import { Button } from "../ui/button";
 import { AddUsageLimitSourceDialog } from "./AddUsageLimitSourceDialog";
 import { useSearchableSetting } from "./settingsSearch";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { SolvaUsageSettings } from "./SolvaUsageSettings";
 
 export function UsageProviderSettings({
   environmentId,
@@ -89,6 +90,7 @@ export function UsageProviderSettings({
           })
         )}
       </SettingsSection>
+      <SolvaUsageSettings environmentId={environmentId} readOnly={readOnly} />
       {adding && !readOnly ? (
         <AddUsageLimitSourceDialog
           open
