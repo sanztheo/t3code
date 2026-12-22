@@ -34,9 +34,7 @@ export interface ThreadProgress {
  */
 export function resolveThreadProgress(
   thread: ThreadListStatusInput &
-    Pick<EnvironmentThreadShell, "runningSubagentCount" | "taskProgress">,
-  /** When the oldest watched GitHub Actions run still open started. */
-  ciRunStartedAt?: string | null,
+    Pick<EnvironmentThreadShell, "ciRuns" | "runningSubagentCount" | "taskProgress">,
 ): ThreadProgress | null {
   const tasks = thread.taskProgress ?? null;
   const progress = (waitsOn: ThreadProgressWait): ThreadProgress => ({ tasks, waitsOn });
@@ -53,7 +51,11 @@ export function resolveThreadProgress(
       return null;
     default:
   }
-  if (ciRunStartedAt) return progress({ kind: "ci", startedAt: ciRunStartedAt });
+  const ciRunStartedAt = (thread.ciRuns ?? []).reduce<string | null>((oldest, run) => {
+    const startedAt = run.startedAt ?? run.addedAt;
+    return run.watching && (oldest === null || startedAt < oldest) ? startedAt : oldest;
+  }, null);
+  if (ciRunStartedAt !== null) return progress({ kind: "ci", startedAt: ciRunStartedAt });
   const agents = thread.runningSubagentCount ?? 0;
   if (agents > 0) return progress({ kind: "agents", count: agents });
   const background = thread.pendingBackgroundTasks ?? [];
