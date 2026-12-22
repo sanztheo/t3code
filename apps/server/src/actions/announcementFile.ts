@@ -31,7 +31,10 @@ export const readAnnouncementFile = (file: string, offset: number) =>
         if (left > 0) await readTo(offset, Math.min(left, CHUNK_BYTES));
         if (left > CHUNK_BYTES) {
           text += "\n";
-          await readTo(Math.max(at, info.size - CHUNK_BYTES), Math.min(info.size - at, CHUNK_BYTES));
+          await readTo(
+            Math.max(at, info.size - CHUNK_BYTES),
+            Math.min(info.size - at, CHUNK_BYTES),
+          );
         }
         return { text, offset: at, createdAt: info.birthtimeMs };
       } finally {
