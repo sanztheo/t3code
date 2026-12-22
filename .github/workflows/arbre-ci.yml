@@ -58,6 +58,21 @@ env:
     apps/web/src/components/chat/PanelLayoutControls.browser.test.tsx
     apps/web/src/session-logic.test.ts
     apps/web/src/components/chat/ThreadDetailsTasks.browser.test.tsx
+    apps/server/src/threadDecisions/ThreadDecisions.test.ts
+    packages/shared/src/questionAnswers.test.ts
+    packages/client-runtime/src/explainQuestion.test.ts
+    packages/client-runtime/src/sideThread.test.ts
+    apps/web/src/components/chat/ThreadDecisionsDialog.browser.test.tsx
+    apps/web/src/components/chat/ComposerPendingUserInputPanel.browser.test.tsx
+    apps/web/src/components/chat/threadDetailsItems.test.ts
+    apps/server/src/ciRuns/ciRunDetector.test.ts
+    apps/server/src/ciRuns/CiRunWatchReactor.test.ts
+    apps/web/src/components/chat/ThreadDetailsCiRuns.browser.test.tsx
+    packages/client-runtime/src/state/threadProgress.test.ts
+    apps/server/src/orchestration-v2/ProjectionStore.test.ts
+    apps/server/src/oldOutputCleanup.test.ts
+    apps/server/src/mcp/AgentMcpServers.test.ts
+    apps/server/src/mcp/toolkits/environment/handlers.test.ts
 
 jobs:
   check:
