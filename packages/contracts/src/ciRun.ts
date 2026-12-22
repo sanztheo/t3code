@@ -30,6 +30,8 @@ export const ThreadCiRun = Schema.Struct({
   watching: Schema.Boolean,
   /** The agent already heard that a job of this attempt failed. */
   failureTold: Schema.optional(Schema.Boolean),
+  /** A subagent started it: the thread shows the run, and its agent is not told the result. */
+  quiet: Schema.optional(Schema.Literal(true)),
 });
 export type ThreadCiRun = typeof ThreadCiRun.Type;
 
