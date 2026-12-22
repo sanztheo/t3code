@@ -82,6 +82,7 @@
     "./t3ProjectFile": "./src/t3ProjectFile.ts",
     "./terminal": "./src/terminal.ts",
     "./threadContext": "./src/threadContext.ts",
+    "./threadDecisions": "./src/threadDecisions.ts",
     "./threadMetadataMcp": "./src/threadMetadataMcp.ts",
     "./threadPullRequest": "./src/threadPullRequest.ts",
     "./threadSearch": "./src/threadSearch.ts",
