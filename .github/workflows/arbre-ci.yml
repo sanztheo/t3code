@@ -57,6 +57,7 @@ env:
     apps/web/src/components/splitView/SplitThreadLayout.browser.test.tsx
     apps/web/src/components/chat/PanelLayoutControls.browser.test.tsx
     apps/web/src/session-logic.test.ts
+    apps/web/src/components/chat/ThreadDetailsCard.browser.test.tsx
     apps/web/src/components/chat/ThreadDetailsTasks.browser.test.tsx
     apps/server/src/threadDecisions/ThreadDecisions.test.ts
     packages/shared/src/questionAnswers.test.ts
