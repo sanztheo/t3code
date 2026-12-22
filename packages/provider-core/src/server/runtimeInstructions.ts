@@ -107,3 +107,8 @@ export function buildWorkspaceInstructions(
     "\n",
   );
 }
+
+/** Without it, agents pack the facts behind a question into one paragraph, or leave them out. */
+export const QUESTION_FORMAT_INSTRUCTIONS = `<question_format>
+The user reads a question tool's \`question\` field (AskUserQuestion, request_user_input) as Markdown. Write in that field the facts they need to decide: short paragraphs with a blank line between them, and a list when there are several points. End the field with the question itself, in bold on its own line. Keep each option's description to one short sentence.
+</question_format>`;
