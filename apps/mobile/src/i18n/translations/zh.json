@@ -3215,6 +3215,10 @@
   "48a25443db00cfd3": [["count", "plural", { "other": ["尝试关注 ", ["count"], " 个 PR"] }]],
   "ad84e1d9c7551773": [["count", "plural", { "other": ["已停止关注 ", ["count"], " 个 pull request "] }]],
   "b0207a2c1cec365b": [["count", "plural", { "other": ["尝试停止关注 ", ["count"], " 个 PR"] }]],
+  "f7e3caa083708bef": [["count", "plural", { "one": ["Watching ", ["count"], " CI run"], "other": ["Watching ", ["count"], " CI runs"] }]],
+  "fb8063f71e7a1294": [["count", "plural", { "one": ["Tried to watch ", ["count"], " CI run"], "other": ["Tried to watch ", ["count"], " CI runs"] }]],
+  "f0252be59f0b1e50": [["count", "plural", { "one": ["Stopped watching ", ["count"], " CI run"], "other": ["Stopped watching ", ["count"], " CI runs"] }]],
+  "9a42e0bf7721394a": [["count", "plural", { "one": ["Tried to stop watching ", ["count"], " CI run"], "other": ["Tried to stop watching ", ["count"], " CI runs"] }]],
   "d5a3e620a8c7c609": [["count", "plural", { "other": ["已读取 ", ["count"], " 份审查导览"] }]],
   "3afa63f7ab9be83c": [["count", "plural", { "other": ["尝试读取 ", ["count"], " 份审查导览"] }]],
   "6ae4859c99e1fee6": [["count", "plural", { "other": ["已列出 issue ", ["count"], " 次"] }]],
@@ -4156,6 +4160,8 @@
       }
     ]
   ],
+  "11af8b346e821544": [["status", "select", { "completed": "Watching a CI run", "declined": "Declined to watch a CI run", "failed": "Failed to watch a CI run", "inProgress": "Watching a CI run", "other": "Watching a CI run", "stopped": "Stopped watching a CI run" }]],
+  "9b3c3b40cbbd1ca7": [["status", "select", { "completed": "Stopped watching a CI run", "declined": "Declined to stop watching a CI run", "failed": "Failed to stop watching a CI run", "inProgress": "Unwatching a CI run", "other": "Unwatching a CI run", "stopped": "Stopped unwatching a CI run" }]],
   "01880bf738b9ce50": [["status", "select", { "completed": "已开始编写审查导览", "declined": "已拒绝编写审查导览", "failed": "编写审查导览失败", "inProgress": "正在编写审查导览", "other": "正在编写审查导览", "stopped": "已停止编写审查导览" }]],
   "8fa9e0fcb3e18af0": [["status", "select", { "completed": "已读取审查导览", "declined": "已拒绝读取审查导览", "failed": "读取审查导览失败", "inProgress": "正在读取审查导览", "other": "正在读取审查导览", "stopped": "已停止读取审查导览" }]],
   "8cd610fb84e1ef86": [["status", "select", { "completed": "已搜索 PR", "declined": "已拒绝搜索 PR", "failed": "搜索 PR 失败", "inProgress": "正在搜索 PR", "other": "正在搜索 PR", "stopped": "已停止搜索 PR" }]],

@@ -3223,6 +3223,10 @@
   "48a25443db00cfd3": [["count", "plural", { "other": ["풀 리퀘스트 ", ["count"], "개 지켜보기 시도함"] }]],
   "ad84e1d9c7551773": [["count", "plural", { "other": ["풀 리퀘스트 ", ["count"], "개 지켜보기 중지함"] }]],
   "b0207a2c1cec365b": [["count", "plural", { "other": ["풀 리퀘스트 ", ["count"], "개 지켜보기 중지 시도함"] }]],
+  "f7e3caa083708bef": [["count", "plural", { "one": ["Watching ", ["count"], " CI run"], "other": ["Watching ", ["count"], " CI runs"] }]],
+  "fb8063f71e7a1294": [["count", "plural", { "one": ["Tried to watch ", ["count"], " CI run"], "other": ["Tried to watch ", ["count"], " CI runs"] }]],
+  "f0252be59f0b1e50": [["count", "plural", { "one": ["Stopped watching ", ["count"], " CI run"], "other": ["Stopped watching ", ["count"], " CI runs"] }]],
+  "9a42e0bf7721394a": [["count", "plural", { "one": ["Tried to stop watching ", ["count"], " CI run"], "other": ["Tried to stop watching ", ["count"], " CI runs"] }]],
   "d5a3e620a8c7c609": [["count", "plural", { "other": ["검토 가이드 ", ["count"], "개를 읽음"] }]],
   "3afa63f7ab9be83c": [["count", "plural", { "other": ["검토 가이드 ", ["count"], "개 읽기 시도함"] }]],
   "6ae4859c99e1fee6": [["count", "plural", { "other": ["이슈 목록 ", ["count"], "회 조회함"] }]],
@@ -4204,6 +4208,8 @@
       }
     ]
   ],
+  "11af8b346e821544": [["status", "select", { "completed": "Watching a CI run", "declined": "Declined to watch a CI run", "failed": "Failed to watch a CI run", "inProgress": "Watching a CI run", "other": "Watching a CI run", "stopped": "Stopped watching a CI run" }]],
+  "9b3c3b40cbbd1ca7": [["status", "select", { "completed": "Stopped watching a CI run", "declined": "Declined to stop watching a CI run", "failed": "Failed to stop watching a CI run", "inProgress": "Unwatching a CI run", "other": "Unwatching a CI run", "stopped": "Stopped unwatching a CI run" }]],
   "01880bf738b9ce50": [["status", "select", { "completed": "검토 가이드 작성 시작함", "declined": "검토 가이드 작성 거부됨", "failed": "검토 가이드 작성 실패", "inProgress": "검토 가이드 작성 중", "other": "검토 가이드 작성 중", "stopped": "검토 가이드 작성 중지됨" }]],
   "8fa9e0fcb3e18af0": [["status", "select", { "completed": "검토 가이드 읽기 완료", "declined": "검토 가이드 읽기 거부됨", "failed": "검토 가이드 읽기 실패", "inProgress": "검토 가이드 읽기 중", "other": "검토 가이드 읽기 중", "stopped": "검토 가이드 읽기 중지됨" }]],
   "8cd610fb84e1ef86": [["status", "select", { "completed": "풀 리퀘스트를 검색했습니다", "declined": "풀 리퀘스트 검색이 거부되었습니다", "failed": "풀 리퀘스트를 검색하지 못했습니다", "inProgress": "풀 리퀘스트 검색 중", "other": "풀 리퀘스트 검색 중", "stopped": "풀 리퀘스트 검색을 중지했습니다" }]],

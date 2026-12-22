@@ -3247,6 +3247,10 @@
   "48a25443db00cfd3": [["count", "plural", { "other": [["count"], " 件のプルリクエストをウォッチしようとしました"] }]],
   "ad84e1d9c7551773": [["count", "plural", { "other": [["count"], " 件のプルリクエストの監視を停止しました"] }]],
   "b0207a2c1cec365b": [["count", "plural", { "other": [["count"], " 件のプルリクエストのウォッチを解除しようとしました"] }]],
+  "f7e3caa083708bef": [["count", "plural", { "one": ["Watching ", ["count"], " CI run"], "other": ["Watching ", ["count"], " CI runs"] }]],
+  "fb8063f71e7a1294": [["count", "plural", { "one": ["Tried to watch ", ["count"], " CI run"], "other": ["Tried to watch ", ["count"], " CI runs"] }]],
+  "f0252be59f0b1e50": [["count", "plural", { "one": ["Stopped watching ", ["count"], " CI run"], "other": ["Stopped watching ", ["count"], " CI runs"] }]],
+  "9a42e0bf7721394a": [["count", "plural", { "one": ["Tried to stop watching ", ["count"], " CI run"], "other": ["Tried to stop watching ", ["count"], " CI runs"] }]],
   "d5a3e620a8c7c609": [["count", "plural", { "other": [["count"], " 件のレビューガイドを読み取りました"] }]],
   "3afa63f7ab9be83c": [["count", "plural", { "other": [["count"], " 件のレビューガイドを読み取ろうとしました"] }]],
   "6ae4859c99e1fee6": [["count", "plural", { "other": ["Issue を ", ["count"], " 回一覧表示しました"] }]],
@@ -4330,6 +4334,8 @@
       }
     ]
   ],
+  "11af8b346e821544": [["status", "select", { "completed": "Watching a CI run", "declined": "Declined to watch a CI run", "failed": "Failed to watch a CI run", "inProgress": "Watching a CI run", "other": "Watching a CI run", "stopped": "Stopped watching a CI run" }]],
+  "9b3c3b40cbbd1ca7": [["status", "select", { "completed": "Stopped watching a CI run", "declined": "Declined to stop watching a CI run", "failed": "Failed to stop watching a CI run", "inProgress": "Unwatching a CI run", "other": "Unwatching a CI run", "stopped": "Stopped unwatching a CI run" }]],
   "01880bf738b9ce50": [
     [
       "status",

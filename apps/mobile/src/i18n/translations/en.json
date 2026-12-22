@@ -3228,6 +3228,10 @@
   "48a25443db00cfd3": [["count", "plural", { "one": ["Tried to watch ", ["count"], " pull request"], "other": ["Tried to watch ", ["count"], " pull requests"] }]],
   "ad84e1d9c7551773": [["count", "plural", { "one": ["Stopped watching ", ["count"], " pull request"], "other": ["Stopped watching ", ["count"], " pull requests"] }]],
   "b0207a2c1cec365b": [["count", "plural", { "one": ["Tried to stop watching ", ["count"], " pull request"], "other": ["Tried to stop watching ", ["count"], " pull requests"] }]],
+  "f7e3caa083708bef": [["count", "plural", { "one": ["Watching ", ["count"], " CI run"], "other": ["Watching ", ["count"], " CI runs"] }]],
+  "fb8063f71e7a1294": [["count", "plural", { "one": ["Tried to watch ", ["count"], " CI run"], "other": ["Tried to watch ", ["count"], " CI runs"] }]],
+  "f0252be59f0b1e50": [["count", "plural", { "one": ["Stopped watching ", ["count"], " CI run"], "other": ["Stopped watching ", ["count"], " CI runs"] }]],
+  "9a42e0bf7721394a": [["count", "plural", { "one": ["Tried to stop watching ", ["count"], " CI run"], "other": ["Tried to stop watching ", ["count"], " CI runs"] }]],
   "d5a3e620a8c7c609": [["count", "plural", { "one": ["Read ", ["count"], " review guide"], "other": ["Read ", ["count"], " review guides"] }]],
   "3afa63f7ab9be83c": [["count", "plural", { "one": ["Tried to read ", ["count"], " review guide"], "other": ["Tried to read ", ["count"], " review guides"] }]],
   "6ae4859c99e1fee6": [["count", "plural", { "one": ["Listed issues ", ["count"], " time"], "other": ["Listed issues ", ["count"], " times"] }]],
@@ -4255,6 +4259,8 @@
       }
     ]
   ],
+  "11af8b346e821544": [["status", "select", { "completed": "Watching a CI run", "declined": "Declined to watch a CI run", "failed": "Failed to watch a CI run", "inProgress": "Watching a CI run", "other": "Watching a CI run", "stopped": "Stopped watching a CI run" }]],
+  "9b3c3b40cbbd1ca7": [["status", "select", { "completed": "Stopped watching a CI run", "declined": "Declined to stop watching a CI run", "failed": "Failed to stop watching a CI run", "inProgress": "Unwatching a CI run", "other": "Unwatching a CI run", "stopped": "Stopped unwatching a CI run" }]],
   "01880bf738b9ce50": [["status", "select", { "completed": "Started writing review guides", "declined": "Declined to write review guides", "failed": "Failed to write review guides", "inProgress": "Writing review guides", "other": "Writing review guides", "stopped": "Stopped writing review guides" }]],
   "8fa9e0fcb3e18af0": [["status", "select", { "completed": "Read a review guide", "declined": "Declined to read a review guide", "failed": "Failed to read a review guide", "inProgress": "Reading a review guide", "other": "Reading a review guide", "stopped": "Stopped reading a review guide" }]],
   "8cd610fb84e1ef86": [["status", "select", { "completed": "Searched pull requests", "declined": "Declined to search pull requests", "failed": "Failed to search pull requests", "inProgress": "Searching pull requests", "other": "Searching pull requests", "stopped": "Stopped searching pull requests" }]],

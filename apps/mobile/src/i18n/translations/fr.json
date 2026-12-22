@@ -3234,6 +3234,10 @@
   "48a25443db00cfd3": [["count", "plural", { "one": ["Tentative de suivi de ", ["count"], " pull request"], "other": ["Tentative de suivi de ", ["count"], " pull requests"] }]],
   "ad84e1d9c7551773": [["count", "plural", { "one": ["Fin de la surveillance de ", ["count"], " pull request"], "other": ["Fin de la surveillance de ", ["count"], " pull requests"] }]],
   "b0207a2c1cec365b": [["count", "plural", { "one": ["Tentative d’arrêt du suivi de ", ["count"], " pull request"], "other": ["Tentative d’arrêt du suivi de ", ["count"], " pull requests"] }]],
+  "f7e3caa083708bef": [["count", "plural", { "one": ["Watching ", ["count"], " CI run"], "other": ["Watching ", ["count"], " CI runs"] }]],
+  "fb8063f71e7a1294": [["count", "plural", { "one": ["Tried to watch ", ["count"], " CI run"], "other": ["Tried to watch ", ["count"], " CI runs"] }]],
+  "f0252be59f0b1e50": [["count", "plural", { "one": ["Stopped watching ", ["count"], " CI run"], "other": ["Stopped watching ", ["count"], " CI runs"] }]],
+  "9a42e0bf7721394a": [["count", "plural", { "one": ["Tried to stop watching ", ["count"], " CI run"], "other": ["Tried to stop watching ", ["count"], " CI runs"] }]],
   "d5a3e620a8c7c609": [["count", "plural", { "one": [["count"], " guide de revue lu"], "other": [["count"], " guides de revue lus"] }]],
   "3afa63f7ab9be83c": [["count", "plural", { "one": ["Tentative de lecture de ", ["count"], " guide de revue"], "other": ["Tentative de lecture de ", ["count"], " guides de revue"] }]],
   "6ae4859c99e1fee6": [["count", "plural", { "one": ["Tickets listés ", ["count"], " fois"], "other": ["Tickets listés ", ["count"], " fois"] }]],
@@ -4323,6 +4327,8 @@
       }
     ]
   ],
+  "11af8b346e821544": [["status", "select", { "completed": "Watching a CI run", "declined": "Declined to watch a CI run", "failed": "Failed to watch a CI run", "inProgress": "Watching a CI run", "other": "Watching a CI run", "stopped": "Stopped watching a CI run" }]],
+  "9b3c3b40cbbd1ca7": [["status", "select", { "completed": "Stopped watching a CI run", "declined": "Declined to stop watching a CI run", "failed": "Failed to stop watching a CI run", "inProgress": "Unwatching a CI run", "other": "Unwatching a CI run", "stopped": "Stopped unwatching a CI run" }]],
   "01880bf738b9ce50": [
     [
       "status",

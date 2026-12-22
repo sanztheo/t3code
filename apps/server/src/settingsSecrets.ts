@@ -243,6 +243,11 @@ function mapSecretFieldGroups(
 
   return {
     ...settings,
+    ...(mapFields(
+      { solvaUsageLink: settings.solvaUsageLink },
+      ["solvaUsageLink"],
+      () => "solva-usage-link",
+    ) as Pick<ServerSettings, "solvaUsageLink">),
     cloudSpeechCredentials: mapFields(
       settings.cloudSpeechCredentials,
       voiceSecretFields,
