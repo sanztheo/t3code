@@ -68,6 +68,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   branchPullRequest: "keep",
   issues: "keep",
   ciRuns: "keep",
+  actions: "keep",
   lineage: "derived",
   forkedFrom: "null",
   activeProviderThreadId: "null",
