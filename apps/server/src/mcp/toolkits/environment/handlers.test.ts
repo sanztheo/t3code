@@ -336,6 +336,35 @@ it.effect("t3_mcp_server_update sets how a command server starts, in its own sco
   }).pipe(Effect.provide(layerEnvironment())),
 );
 
+it.effect("t3_mcp_server_update switches an agent's own connector off and on by name", () =>
+  Effect.gen(function* () {
+    const toolkit = yield* EnvironmentToolkit;
+    const settings = yield* Settings.ServerSettingsService;
+    const update = (name: string, server: { readonly enabled: boolean; readonly url?: string }) =>
+      toolkit
+        .handle("t3_mcp_server_update", { name, server })
+        .pipe(Stream.unwrap, Stream.runCollect);
+    const connector = "claude.ai Full enrich";
+
+    const off = yield* update(connector, { enabled: false });
+    expect(off.at(-1)?.result).toEqual({ servers: {}, agentServersOff: [connector] });
+    const read = yield* toolkit
+      .handle("t3_mcp_servers_read", {})
+      .pipe(Stream.unwrap, Stream.runCollect);
+    expect(read.at(-1)?.result).toEqual({ servers: {}, agentServersOff: [connector] });
+
+    const on = yield* update(connector, { enabled: true });
+    expect(on.at(-1)?.result).toEqual({ servers: {} });
+
+    // T3 Code's own server stays, and a new server still needs a name every agent accepts.
+    yield* update("t3-code", { enabled: false }).pipe(Effect.exit);
+    yield* update("My server", { enabled: true, url: "https://mcp.example/mcp" }).pipe(Effect.exit);
+    const saved = yield* settings.getSettings;
+    expect(saved.disabledAgentMcpServers).toEqual([]);
+    expect(saved.mcpServers).toEqual({});
+  }).pipe(Effect.provide(layerEnvironment())),
+);
+
 it("preferences cuts writing-style instructions at a whole grapheme", () => {
   const view = (customInstructions: string) =>
     EnvironmentHandlers.preferences({
