@@ -412,6 +412,17 @@ function CleanupResults({
           />
         );
       })}
+      {report.emptiedOutputs && (
+        <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
+          {gt`${plural(
+            { outputs: report.emptiedOutputs.count },
+            {
+              one: part`${{ environment: environmentLabel }}: Emptied ${{ count: report.emptiedOutputs.count.toLocaleString(locale) }} old command or tool output (${{ bytes: formatBytes(report.emptiedOutputs.bytes) }}).`,
+              other: part`${{ environment: environmentLabel }}: Emptied ${{ count: report.emptiedOutputs.count.toLocaleString(locale) }} old command and tool outputs (${{ bytes: formatBytes(report.emptiedOutputs.bytes) }}).`,
+            },
+          )}`}
+        </p>
+      )}
       {report.omittedCount > 0 && (
         <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
           {gt`${plural(
@@ -423,7 +434,7 @@ function CleanupResults({
           )}`}
         </p>
       )}
-      {report.entries.length === 0 && report.omittedCount === 0 && (
+      {report.entries.length === 0 && report.omittedCount === 0 && !report.emptiedOutputs && (
         <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
           <T>
             <Var>{environmentLabel}</Var>: Nothing needed cleanup.
@@ -919,14 +930,25 @@ export function StorageCleanupSections() {
     targets.some(
       (target) => target.settings.storageCleanup.logsAfterDays !== settings.logsAfterDays,
     );
+  const outputMixed =
+    targets.length > 1 &&
+    targets.some(
+      (target) =>
+        target.settings.storageCleanup.commandOutputAfterDays !== settings.commandOutputAfterDays,
+    );
   const settledArtifactsStatus = useDebouncedValue(`${targetIdsKey}:${artifactsMixed}`, 300);
   const settledLogsStatus = useDebouncedValue(`${targetIdsKey}:${logsMixed}`, 300);
+  const settledOutputStatus = useDebouncedValue(`${targetIdsKey}:${outputMixed}`, 300);
   const artifactsStatus =
     targets.length > 1 && settledArtifactsStatus === `${targetIdsKey}:true`
       ? gt`Mixed across selected machines`
       : undefined;
   const logsStatus =
     targets.length > 1 && settledLogsStatus === `${targetIdsKey}:true`
+      ? gt`Mixed across selected machines`
+      : undefined;
+  const outputStatus =
+    targets.length > 1 && settledOutputStatus === `${targetIdsKey}:true`
       ? gt`Mixed across selected machines`
       : undefined;
   if (scope.kind === "project" || scope.kind === "checkout") return null;
@@ -985,6 +1007,24 @@ export function StorageCleanupSections() {
                 label={gt`Delete old rotated logs`}
                 value={settings.logsAfterDays}
                 onChange={(logsAfterDays, onFailed) => update({ logsAfterDays }, { onFailed })}
+              />
+            }
+          />
+        </AnimatedHeight>
+        <AnimatedHeight>
+          <SettingsRow
+            title={gt`Empty old command output`}
+            status={outputStatus}
+            managedPaths={["storageCleanup.commandOutputAfterDays"]}
+            description={gt`Remove what commands and tools printed this many days after they finished. Messages, answers, file changes and the commands themselves are kept.`}
+            serverScoped
+            control={
+              <RetentionControl
+                label={gt`Empty old command output`}
+                value={settings.commandOutputAfterDays}
+                onChange={(commandOutputAfterDays, onFailed) =>
+                  update({ commandOutputAfterDays }, { onFailed })
+                }
               />
             }
           />

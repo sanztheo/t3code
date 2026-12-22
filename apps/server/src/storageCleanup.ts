@@ -65,6 +65,7 @@ import { threadHasQueuedTurnStart } from "./orchestration-v2/ThreadSettlementSer
 import { MAX_OVERDUE_ARM_MS } from "./orchestration-v2/usageLimitRecovery.ts";
 import * as WorktreeBranchSync from "./orchestration-v2/WorktreeBranchSync.ts";
 import { forkParked } from "./serverActivation.ts";
+import { makeOldOutputCleanup } from "./oldOutputCleanup.ts";
 import * as Settings from "./serverSettings.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import { isFilesystemRoot, managedWorktreesDirectories } from "./worktreesDirectory.ts";
@@ -2937,6 +2938,7 @@ const make = Effect.gen(function* () {
     return removed;
   });
 
+  const oldOutputs = yield* makeOldOutputCleanup;
   const reportRef = yield* SubscriptionRef.make<StorageCleanupReport | null>(null);
   // Rows leave in short transactions so a large backlog never holds the writer for long.
   const CHECKPOINT_ROW_BATCH_SIZE = 50;
@@ -3315,6 +3317,7 @@ const make = Effect.gen(function* () {
           : entry.kind === "worktree" && entry.threadId === null
             ? 2
             : 3;
+    const emptiedOutputs = oldOutputs.takeTally();
     const latestReport: StorageCleanupReport = {
       trigger,
       startedAt: DateTime.formatIso(DateTime.makeUnsafe(now)),
@@ -3323,6 +3326,7 @@ const make = Effect.gen(function* () {
       counts,
       bytesFreed,
       omittedCount: Math.max(0, entries.length - REPORT_ENTRY_LIMIT),
+      ...(emptiedOutputs.count > 0 ? { emptiedOutputs } : {}),
     };
     yield* SubscriptionRef.set(reportRef, latestReport);
     return latestReport;
@@ -3409,6 +3413,7 @@ const make = Effect.gen(function* () {
     );
   });
   yield* start();
+  yield* oldOutputs.start;
   return StorageCleanup.of({
     runNow,
     latestReport: SubscriptionRef.get(reportRef),
