@@ -330,7 +330,7 @@ it.effect("stores a turn's own payload when its usage arrives right after a mess
       providerTurns.map((turn) => [turn.id, turn.tokenUsage?.usedTokens]),
       [[providerTurnId, 42]],
     );
-  }).pipe(Effect.provide(layer)),
+  }).pipe(Effect.provide(Layer.fresh(layerTest))),
 );
 
 it.effect("skips a project command's pre-commit write when a thread command owns its id", () =>
