@@ -1,3 +1,4 @@
+import type { ThreadAction } from "@t3tools/contracts/threadAction";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ThreadRuntimeSummary } from "./models.ts";
@@ -31,6 +32,31 @@ const ciRuns = [
   { ...earlier, watching: false },
   ciRun,
 ];
+const command = {
+  id: "command",
+  parentId: null,
+  title: "Start the server",
+  announced: false,
+  state: "running",
+  announcedEnd: null,
+  exitCode: null,
+  note: null,
+  step: null,
+  progress: null,
+  url: null,
+  startedAt: "2026-12-21T09:00:00.000Z",
+  endedAt: null,
+  updatedAt: "2026-12-21T09:00:00.000Z",
+} as const;
+const release = { ...command, id: "release", title: "Release", announced: true } as const;
+const bench = {
+  ...release,
+  id: "bench",
+  parentId: "release",
+  title: "Bench",
+  progress: { done: 12, total: 40, unit: null },
+  startedAt: "2026-12-21T09:05:00.000Z",
+} as const;
 const devServer = [{ taskId: "dev", kind: "command" }] as const;
 const awaitedCommand = [{ taskId: "build", kind: "command", awaited: true }] as const;
 const list = (completed: number, running: number, total: number) => ({ completed, running, total });
@@ -54,6 +80,22 @@ describe("resolveThreadProgress", () => {
       { kind: "background", work: "command" },
       { kind: "working" },
     ]);
+  });
+
+  it("names the announced action under way, and no ordinary command", () => {
+    const waitsOn = (...actions: ReadonlyArray<ThreadAction>) =>
+      resolveThreadProgress({ ...idle, actions })?.waitsOn;
+    expect(waitsOn(command, { ...bench, state: "succeeded" })).toBeUndefined();
+    expect(waitsOn(command, release)).toMatchObject({
+      kind: "action",
+      action: { title: "Release" },
+    });
+    expect(waitsOn(release, bench)).toMatchObject({ kind: "action", action: { title: "Bench" } });
+    const waiting = { ...idle, actions: [release], ciRuns };
+    expect(resolveThreadProgress(waiting)?.waitsOn?.kind).toBe("action");
+    expect(resolveThreadProgress({ ...waiting, hasPendingUserInput: true })?.waitsOn?.kind).toBe(
+      "user",
+    );
   });
 
   it("keeps open tasks on an idle thread until it is settled", () => {

@@ -26,7 +26,7 @@ import {
   ThreadDetailsUsage,
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
-import { ThreadDetailsCiRuns } from "./ThreadDetailsCiRuns";
+import { ThreadDetailsActions } from "./ThreadDetailsActions";
 import { ThreadDetailsDecisions } from "./ThreadDetailsDecisions";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import type { TaskListPlan } from "../../session-logic";
@@ -352,7 +352,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             ) : null,
           ciRuns:
             visible.ciRuns && !props.draftId ? (
-              <ThreadDetailsCiRuns
+              <ThreadDetailsActions
                 environmentId={props.environmentId}
                 threadId={props.threadId}
                 compact={density !== "full"}
