@@ -23,8 +23,11 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { visibleClock } from "~/lib/visibleClock";
 import { cn } from "../../lib/utils";
 
-/** The states of an action, and the two that only a GitHub run, job or step has. */
-export type ActionTone = ThreadActionState | "queued" | "skipped";
+/**
+ * The states of an action, the two that only a GitHub run, job or step has, and `passed`: a step the
+ * tool left for the next one, which does not say the step succeeded.
+ */
+export type ActionTone = ThreadActionState | "queued" | "skipped" | "passed";
 
 export const ACTION_TONES = {
   running: {
@@ -60,6 +63,11 @@ export const ACTION_TONES = {
   // Exit code 0 does not prove success, so this one is never green nor a check.
   finished: {
     icon: <CircleMinusIcon className="text-muted-foreground/60" />,
+    bar: "bg-muted-foreground/60",
+    label: msg({ context: "state of a command: it ended, success unproven" })`Finished`,
+  },
+  passed: {
+    icon: <CircleCheckIcon className="text-muted-foreground/60" />,
     bar: "bg-muted-foreground/60",
     label: msg({ context: "state of a command: it ended, success unproven" })`Finished`,
   },
@@ -164,6 +172,7 @@ const STEP_TEXT_CLASS: Partial<Record<ActionTone, string>> = {
   failed: "text-foreground/90",
   warned: "text-foreground/90",
   succeeded: "text-muted-foreground",
+  passed: "text-muted-foreground",
 };
 
 /** One step of a job or an action, in the rail under it. */
