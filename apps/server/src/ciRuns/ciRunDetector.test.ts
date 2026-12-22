@@ -85,6 +85,7 @@ describe("ciRunIntents", () => {
     expect(backgroundEnd("green\n\n[exited with code 1]\n")).toEqual({
       killed: false,
       succeeded: false,
+      code: 1,
     });
     expect(backgroundEnd("still going\n")).toBeNull();
   });

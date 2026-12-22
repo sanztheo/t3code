@@ -265,6 +265,8 @@ export const ProviderAdapterEvent = Schema.Union([
     snapshot: Schema.optional(
       Schema.declare<() => string>((value): value is () => string => typeof value === "function"),
     ),
+    /** The provider's own task for the command, sent once with an empty chunk as it starts. */
+    taskId: Schema.optional(Schema.String),
   }),
   /** Unpersisted predicted next prompt for the run; empty `text` withdraws it. */
   Schema.Struct({

@@ -80,7 +80,7 @@ const joinPath = (cwd: string | null, path: string) =>
       ? path
       : `${cwd}/${path}`;
 
-function simpleCommands(script: string): ReadonlyArray<SimpleCommand> {
+export function simpleCommands(script: string): ReadonlyArray<SimpleCommand> {
   const commands: Array<SimpleCommand> = [];
   const numbers = new Map<string, string>();
   const outer: Array<string | null> = [];
@@ -341,5 +341,8 @@ export function backgroundLaunch(output: string | undefined) {
 /** How a background command ended, or null while its output file does not tell. */
 export function backgroundEnd(output: string) {
   const end = BACKGROUND_END.exec(output);
-  return end === null ? null : { killed: end[1] === undefined, succeeded: end[1] === "0" };
+  if (end === null) return null;
+  /** Null when it was killed. */
+  const code = end[1] === undefined ? null : Number(end[1]);
+  return { killed: code === null, succeeded: code === 0, code };
 }
