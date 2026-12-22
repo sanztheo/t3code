@@ -436,7 +436,14 @@ export function CiRunsSection({
         })}
       </div>
       {collapsed ? null : (
-        <ul data-thread-details-ci-runs className="flex max-h-72 flex-col overflow-y-auto text-xs">
+        // Five rows, and the edge of a sixth to say it scrolls. An open run needs more room.
+        <ul
+          data-thread-details-ci-runs
+          className={cn(
+            "flex flex-col overflow-y-auto text-xs",
+            runs.some((run) => runKey(run) === openRun) ? "max-h-72" : "max-h-33",
+          )}
+        >
           {ordered.map((run) => (
             <CiRunRow
               key={runKey(run)}
