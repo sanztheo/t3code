@@ -11,9 +11,9 @@ import { useRightPanelStore } from "../../rightPanelStore";
 import { PopoverCreateHandle } from "../ui/popover";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
+import { ActionsSection } from "./ThreadDetailsActions";
 import { ThreadDetailsBlocks } from "./ThreadDetailsBlocks";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
-import { CiRunsSection } from "./ThreadDetailsCiRuns";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 
 vi.mock(import("~/state/query"), async (original) => ({
@@ -150,7 +150,8 @@ it.each(["tasks", "ciRuns"] as const)(
           compact={false}
         />
       ) : (
-        <CiRunsSection
+        <ActionsSection
+          actions={[]}
           environmentId={threadRef.environmentId}
           threadId={threadRef.threadId}
           runs={Array.from({ length: 40 }, (_, index) => ({

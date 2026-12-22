@@ -2,6 +2,7 @@ import type {
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2ThreadTaskProgress,
 } from "@t3tools/contracts/orchestrationV2";
+import type { ThreadAction } from "@t3tools/contracts/threadAction";
 import {
   backgroundWorkHoldsCompletion,
   isPullRequestWatchTask,
@@ -13,6 +14,10 @@ import { resolveThreadListStatus, type ThreadListStatusInput } from "./threadSta
 /** What moves an open thread next. */
 export type ThreadProgressWait =
   | { readonly kind: "user" }
+  | {
+      readonly kind: "action";
+      readonly action: Pick<ThreadAction, "title" | "progress" | "startedAt">;
+    }
   | { readonly kind: "ci"; readonly startedAt: string }
   | { readonly kind: "agents"; readonly count: number }
   | {
@@ -34,7 +39,7 @@ export interface ThreadProgress {
  */
 export function resolveThreadProgress(
   thread: ThreadListStatusInput &
-    Pick<EnvironmentThreadShell, "ciRuns" | "runningSubagentCount" | "taskProgress"> &
+    Pick<EnvironmentThreadShell, "actions" | "ciRuns" | "runningSubagentCount" | "taskProgress"> &
     Partial<Pick<EnvironmentThreadShell, "settledOverride">>,
 ): ThreadProgress | null {
   const list = thread.taskProgress ?? null;
@@ -53,6 +58,15 @@ export function resolveThreadProgress(
       return null;
     default:
   }
+  // A command that announced nothing is often a dev server. Of the others, the one that counts says
+  // the most; without a count, the oldest is the tool that started the rest.
+  const announced = (thread.actions ?? []).filter(
+    (action) => action.announced && action.state === "running",
+  );
+  const action =
+    announced.find((candidate) => candidate.progress !== null) ??
+    announced.sort((left, right) => Date.parse(left.startedAt) - Date.parse(right.startedAt))[0];
+  if (action !== undefined) return progress({ kind: "action", action });
   const ciRunStartedAt = (thread.ciRuns ?? []).reduce<string | null>((oldest, run) => {
     const startedAt = run.startedAt ?? run.addedAt;
     return run.watching && !run.quiet && (oldest === null || startedAt < oldest)
