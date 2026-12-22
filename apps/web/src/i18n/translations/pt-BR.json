@@ -12701,6 +12701,7 @@
       }
     ]
   ],
+  "a64c30b000d21c63": "Ações",
   "e56ad0fd25259308": "Servidor",
   "a2e678c91d964003": [["count", "plural", { "one": [["count"], " servidor atualizado."], "other": [["count"], " servidores atualizados."] }]],
   "7801e3c6a59955a4": "Os servidores conectados estão atualizados.",

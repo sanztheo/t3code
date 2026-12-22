@@ -368,7 +368,7 @@ export function CiRunsSection({
   const { collapsed, openRun } = useCiRunsViewStore(
     (state) => state.byThread[threadId] ?? DEFAULT_VIEW,
   );
-  const title = gt`GitHub Actions`;
+  const title = gt({ context: "thread details item: GitHub runs, commands and tools" })`Actions`;
   const running = runs.filter(isUnderWay).length;
   const failed = runs.filter((run) => runTone(run) === "failed").length;
   const summary = (
@@ -437,10 +437,11 @@ export function CiRunsSection({
       </div>
       {collapsed ? null : (
         // Five rows, and the edge of a sixth to say it scrolls. An open run needs more room.
+        // Relative, or the absolute sr-only labels escape the list and stretch the card's scroll.
         <ul
           data-thread-details-ci-runs
           className={cn(
-            "flex flex-col overflow-y-auto text-xs",
+            "relative flex flex-col overflow-y-auto text-xs",
             runs.some((run) => runKey(run) === openRun) ? "max-h-72" : "max-h-33",
           )}
         >
