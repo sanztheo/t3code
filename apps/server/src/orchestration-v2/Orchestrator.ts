@@ -107,6 +107,7 @@ import {
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
+import { syncThreadActions } from "../actions/threadActions.ts";
 import {
   ciRunKeyOf,
   endCiRunWatches,
@@ -869,6 +870,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.ci-run.unwatch":
     case "thread.ci-runs.watch":
     case "thread.ci-runs.sync":
+    case "thread.actions.sync":
     case "thread.pull-request.watch":
     case "thread.pull-request-watch.sync":
     case "thread.pull-request-watch.checks-reopen":
@@ -5589,6 +5591,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.ci-run.unwatch"
           | "thread.ci-runs.watch"
           | "thread.ci-runs.sync"
+          | "thread.actions.sync"
           | "thread.pull-request.watch"
           | "thread.pull-request-watch.sync"
           | "thread.pull-request-watch.checks-reopen"
@@ -6791,6 +6794,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ? thread
             : { ...thread, ciRuns };
         }
+        case "thread.actions.sync": {
+          const current = thread.actions ?? [];
+          const actions = syncThreadActions(current, command, DateTime.toEpochMillis(now));
+          return actions === current ? thread : { ...thread, actions };
+        }
         case "thread.pull-request-watch.checks-reopen": {
           const linked = threadPullRequestsOf(thread);
           const pushedAt = command.afterPush ? DateTime.formatIso(now) : undefined;
@@ -7024,7 +7032,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     if (command.type === "thread.pull-request.watch" && updatedThread === thread) return;
     if (
-      (command.type === "thread.ci-run.unwatch" || command.type === "thread.ci-runs.watch") &&
+      (command.type === "thread.ci-run.unwatch" ||
+        command.type === "thread.ci-runs.watch" ||
+        command.type === "thread.actions.sync") &&
       updatedThread === thread
     ) {
       return;
@@ -7077,6 +7087,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         case "thread.ci-run.unwatch":
         case "thread.ci-runs.watch":
         case "thread.ci-runs.sync":
+        case "thread.actions.sync":
           return "thread.issue-synced" as const;
         case "thread.runtime-mode.set":
           return "thread.runtime-mode-updated" as const;
@@ -19613,6 +19624,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.issue.unlink":
       case "thread.ci-run.unwatch":
       case "thread.ci-runs.watch":
+      case "thread.actions.sync":
       case "thread.pull-request.watch":
       case "thread.pull-request.sync":
       case "thread.title.regeneration.complete":
@@ -20177,6 +20189,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.pull-request.watch" ||
           command.type === "thread.ci-run.unwatch" ||
           command.type === "thread.ci-runs.watch" ||
+          command.type === "thread.actions.sync" ||
           command.type === "thread.interrupt.unresponsive" ||
           command.type === "thread.stop" ||
           (command.type === "run.interrupt" && command.allowAlreadySettled === true) ||

@@ -69,6 +69,7 @@ import {
 import { ModelSelection } from "./modelSelection.ts";
 import { ThreadIssueKey, ThreadIssueLink, ThreadIssueLinkSource } from "./issue.ts";
 import { CiRunKey, CiRunReport, ThreadCiRun } from "./ciRun.ts";
+import { ThreadAction } from "./threadAction.ts";
 import {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
@@ -628,6 +629,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   /** Issues linked to this thread; optional so pre-linking servers still decode. */
   issues: Schema.optional(Schema.Array(ThreadIssueLink)),
   ciRuns: Schema.optional(Schema.Array(ThreadCiRun)),
+  actions: Schema.optional(Schema.Array(ThreadAction)),
   activeProviderThreadId: Schema.NullOr(ProviderThreadId),
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
@@ -2853,6 +2855,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   /** Issues linked to this thread; optional so pre-linking servers still decode. */
   issues: Schema.optional(Schema.Array(ThreadIssueLink)),
   ciRuns: Schema.optional(Schema.Array(ThreadCiRun)),
+  actions: Schema.optional(Schema.Array(ThreadAction)),
   lineage: OrchestrationV2AppThreadLineage,
   forkedFrom: Schema.NullOr(OrchestrationV2AppThread.fields.forkedFrom),
   activeProviderThreadId: Schema.NullOr(ProviderThreadId),
@@ -2967,6 +2970,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   branchPullRequest: OrchestrationV2ThreadShell.fields.branchPullRequest,
   issues: OrchestrationV2ThreadShell.fields.issues,
   ciRuns: OrchestrationV2ThreadShell.fields.ciRuns,
+  actions: OrchestrationV2ThreadShell.fields.actions,
   lineage: Schema.optionalKey(OrchestrationV2ThreadShell.fields.lineage),
   forkedFrom: Schema.optionalKey(OrchestrationV2ThreadShell.fields.forkedFrom),
   activeProviderThreadId: Schema.optionalKey(
@@ -4398,6 +4402,14 @@ const OrchestrationV2InternalCommand = Schema.Union([
         notification: OrchestrationV2Notification,
       }),
     ),
+  }),
+  /** Records what the thread's long commands and announced actions became, by action id. */
+  Schema.Struct({
+    type: Schema.Literal("thread.actions.sync"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    actions: Schema.Array(ThreadAction),
+    removed: Schema.Array(TrimmedNonEmptyString),
   }),
   /**
    * Lifts the fence from a thread that was moved here over a link below full access. Internal:
