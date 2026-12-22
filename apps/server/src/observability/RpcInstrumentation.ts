@@ -248,6 +248,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.mcpAppsReadResource]: "provider",
   [WS_METHODS.threadContextBreakdown]: "provider",
   [WS_METHODS.threadDecisionsList]: "orchestration",
+  [WS_METHODS.ciRunsJobs]: "source-control",
   [WS_METHODS.subscribeVcsStatus]: "vcs",
   [WS_METHODS.subscribeVcsBranch]: "vcs",
   [WS_METHODS.vcsRefreshBranch]: "vcs",
