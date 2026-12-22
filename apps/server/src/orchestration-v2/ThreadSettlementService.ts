@@ -11,6 +11,7 @@ import {
   isDelegatedAppThread,
   isOrchestrationV2WorkActive,
   type RunId,
+  type ThreadAction,
   type ThreadId,
   type ThreadPullRequestSnapshot,
   type OrchestrationV2DomainEvent,
@@ -223,6 +224,14 @@ function pullRequestSettles(
   return pullRequestAtMs >= userAnchorMs;
 }
 
+/** A tool silent for this long no longer keeps its thread open. */
+const ACTION_SILENCE_MS = 3 * 60 * 60 * 1_000;
+
+const holdsSettlement = (action: ThreadAction, nowMs: number) =>
+  action.announced &&
+  action.state === "running" &&
+  nowMs - Date.parse(action.updatedAt) < ACTION_SILENCE_MS;
+
 export function isAutoSettlementCandidate(
   thread: Omit<ProjectionStore.ProjectionSettlementCandidate, "latestResumingMessageAt">,
   nowMs: number,
@@ -244,6 +253,7 @@ export function isAutoSettlementCandidate(
   // Settling ends a watch, which would silently drop a reviewer's later comments.
   if (pendingTasks.some(isPullRequestWatchTask)) return false;
   if (thread.ciRuns?.some((run) => run.watching)) return false;
+  if (thread.actions?.some((action) => holdsSettlement(action, nowMs))) return false;
   return !threadHasQueuedTurnStart(thread, nowMs);
 }
 
