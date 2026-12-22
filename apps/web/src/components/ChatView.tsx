@@ -398,6 +398,7 @@ import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
+import { useExplainQuestion } from "./chat/useExplainQuestion";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
@@ -3539,6 +3540,13 @@ export default function ChatView(props: ChatViewProps) {
                     )
                   ? gt`Available once the thread's worktree is set up.`
                   : null;
+  const onExplainQuestion = useExplainQuestion({
+    sideChat,
+    sideChatDisabledReason,
+    settings,
+    entries: providerInstanceEntries,
+    readModelSelection: () => composerRef.current?.getSendContext().selectedModelSelection,
+  });
   const openSideChatStable = useStableCallback(() => void sideChat.open());
   // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
   const askInSideChatStable = useStableCallback((citation: AssistantCitation) =>
@@ -4656,6 +4664,7 @@ export default function ChatView(props: ChatViewProps) {
                                   onAdvanceActivePendingUserInputStable
                                 }
                                 onDismissActivePendingUserInput={onDismissUserInputStable}
+                                onExplainActivePendingUserInput={onExplainQuestion}
                                 onPreviousActivePendingUserInputQuestion={
                                   onPreviousActivePendingUserInputQuestionStable
                                 }
