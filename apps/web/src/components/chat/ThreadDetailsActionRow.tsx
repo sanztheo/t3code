@@ -113,13 +113,13 @@ function ActionDetails({
       {steps !== undefined && steps.length > 0 ? (
         <ol className="flex flex-col">
           {steps.map((step, index) => {
-            const last = index === steps.length - 1;
+            // A tool only names its next step, so how it ended belongs to the last one.
+            const current = index === steps.length - 1 && !(running && step.endedAt !== null);
             return (
               <ActionStep
                 key={`${step.startedAt}:${step.name}`}
                 environmentId={environmentId}
-                // A tool only names its next step, so how it ended belongs to the last one.
-                tone={last && !(running && step.endedAt !== null) ? action.state : "succeeded"}
+                tone={current || action.state === "succeeded" ? action.state : "passed"}
                 name={step.name}
                 startedAt={step.startedAt}
                 completedAt={step.endedAt ?? action.endedAt}
