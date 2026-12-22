@@ -67,6 +67,8 @@ env:
     apps/web/src/components/chat/threadDetailsItems.test.ts
     apps/server/src/ciRuns/ciRunDetector.test.ts
     apps/server/src/ciRuns/CiRunWatchReactor.test.ts
+    apps/server/src/actions/announcement.test.ts
+    apps/server/src/actions/ActionWatchReactor.test.ts
     apps/web/src/components/chat/ThreadDetailsCiRuns.browser.test.tsx
     packages/client-runtime/src/state/threadProgress.test.ts
     apps/server/src/orchestration-v2/ProjectionStore.test.ts

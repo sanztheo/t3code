@@ -95,6 +95,8 @@ interface AnnouncedAction {
   /** The thread that lists it. */
   readonly threadId: ThreadId;
   readonly restored: boolean;
+  /** Orders two starts of the same second. */
+  readonly createdAt: number;
   parentId: string | null;
   said: Announcement;
   offset: number;
@@ -333,6 +335,7 @@ const make = Effect.gen(function* () {
       id,
       threadId,
       restored,
+      createdAt: read.createdAt,
       parentId: null,
       said,
       offset: read.offset,
@@ -471,7 +474,7 @@ const make = Effect.gen(function* () {
       if (action.closed || action.relayedAt !== null) continue;
       const next = all.find(
         (other) =>
-          other !== action &&
+          other.createdAt > action.createdAt &&
           isRelayedBy(action.said, other.said, {
             nested: isBelow(other, action.id),
             processEnded: action.diedAt !== null,
