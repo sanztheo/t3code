@@ -53,6 +53,8 @@ const LOOK_INTERVAL_MS = 15_000;
 const SETTLE = "250 millis";
 /** How long a tool that died waits for its command's exit code. */
 const DEATH_GRACE_MS = 5_000;
+/** How long a stopped tool may clean up and still count as stopped. */
+const STOP_GRACE_MS = 5 * 60_000;
 /** `date` drops the fraction of a second, and the clock may be set while a tool runs. */
 const CLOCK_SLACK_MS = 2_000;
 const LINK_LOOKS = 4;
@@ -87,8 +89,10 @@ interface AgentCommand {
   unlisted: number;
   /** A tool below it tells more than its own row would. */
   announced: boolean;
-  /** The thread already shows the GitHub run it waits for. */
+  /** A GitHub run of the thread tells how it goes. */
   showsRun: boolean;
+  /** That run is not over yet. */
+  runGoesOn: boolean;
   /** It ran long enough to have a row, which then stays until its end. */
   long: boolean;
   end: CommandEnd | null;
@@ -149,6 +153,10 @@ const itemEnd = (item: CommandExecution, restored: boolean): CommandEnd => {
     return item.outputIndicatesFailure === true ? { kind: "failed" } : { kind: "exited", code: 0 };
   }
   if (item.status === "failed") return { kind: "failed" };
+  // Codex found the process gone. Its result may still come.
+  if (item.status === "cancelled" && item.toolNonExecutionKind === undefined) {
+    return { kind: "lost" };
+  }
   return { kind: restored ? "lost" : "stopped" };
 };
 
@@ -175,6 +183,8 @@ const make = Effect.gen(function* () {
   const commands = new Map<string, AgentCommand>();
   /** Commands that ended, which a late event must not start again. */
   const over = new Set<string>();
+  /** Shown commands that ended without a result, which a late event may still bring. */
+  const lost = new Set<string>();
   /** The command of each Claude task. */
   const taskItems = new Map<string, string>();
   /** Background tasks by provider thread. */
@@ -228,12 +238,14 @@ const make = Effect.gen(function* () {
 
   /** Takes what an event says about a command, and tells whether anything changed. */
   const onCommand = (item: CommandExecution, restored = false): boolean => {
-    if (item.input === "" || over.has(item.id)) return false;
+    if (item.input === "" || item.input === Orchestrator.WORKSPACE_PREPARATION_INPUT) return false;
+    if (over.has(item.id)) return false;
     const active = isOrchestrationV2WorkActive(item.status);
     const launch = item.status === "completed" ? backgroundLaunch(item.output) : null;
+    const late = !active && lost.delete(item.id);
     let command = commands.get(item.id);
     if (command === undefined) {
-      if (!active && !restored) return false;
+      if (!active && !restored && !late) return false;
       const startedAt = DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
       command = {
         itemId: item.id,
@@ -250,7 +262,8 @@ const make = Effect.gen(function* () {
         unlisted: 0,
         announced: false,
         showsRun: false,
-        long: restored,
+        runGoesOn: false,
+        long: restored || late,
         end: null,
         endedAt: null,
       };
@@ -298,9 +311,12 @@ const make = Effect.gen(function* () {
       command.unlisted = 0;
       return;
     }
-    // Claude lists a task that ended until its turn does, and a tool can print the same words.
-    const holders = yield* processes.tasks();
-    if ([...holders.values()].includes(output.taskId)) return;
+    // Claude lists a task that ended until its turn does, and a tool can print the same words. Once
+    // Claude no longer lists it, a process it left behind may still hold its output.
+    if (listed || end === null) {
+      const holders = yield* processes.tasks();
+      if ([...holders.values()].includes(output.taskId)) return;
+    }
     if (end === null && ++command.unlisted < 2) {
       command.lookAt = now + DEATH_GRACE_MS;
       return;
@@ -461,8 +477,11 @@ const make = Effect.gen(function* () {
           ? action.command === null || action.command.end === null
           : isAlive(action, running);
       if (alive) {
+        const { command } = action;
+        const cleansUp =
+          command?.end?.kind === "stopped" && now < (command.endedAt ?? 0) + STOP_GRACE_MS;
         // The command only launched it, so its exit code says nothing about the tool.
-        if (action.command?.end) action.command = null;
+        if (command?.end && !cleansUp) action.command = null;
         continue;
       }
       // Its last words may have come after the last read.
@@ -507,18 +526,49 @@ const make = Effect.gen(function* () {
       : action.parentId !== null ||
         (action.command === null ? action.linkLooks === 0 : action.command.end !== null);
 
-  const actionRow = (action: AnnouncedAction, now: number): ThreadAction =>
-    announcedRow({ ...action, diedAt: awaitsCode(action, now) ? null : action.diedAt });
+  /** The exit code is the last tool's: the command went on after the ones before it. */
+  const ranBeforeAnother = ({ command, createdAt }: AnnouncedAction) =>
+    command !== null &&
+    [...actions.values()].some(
+      (other) =>
+        other.command === command && other.parentId === null && other.createdAt > createdAt,
+    );
 
-  /** Whether the thread shows a GitHub run that says all there is to say about the command. */
+  const actionRow = (action: AnnouncedAction, now: number): ThreadAction =>
+    announcedRow({
+      ...action,
+      command: action.said.end !== null && ranBeforeAnother(action) ? null : action.command,
+      diedAt: awaitsCode(action, now) ? null : action.diedAt,
+    });
+
+  const hasFailed = ({ end }: AgentCommand) =>
+    end?.kind === "failed" || (end?.kind === "exited" && end.code !== 0);
+
+  /**
+   * Whether a GitHub run of the thread says all there is to say about the command: it does while
+   * it goes on, then until the command outlasts it or fails though the run succeeded.
+   */
   const checkShownRun = Effect.fnUntraced(function* (
     command: AgentCommand,
     listThreadId: ThreadId,
+    now: number,
   ) {
-    if (command.showsRun) return true;
     if (command.runIds.size === 0) return false;
-    const runs = (yield* engine.getThreadShell(listThreadId))?.ciRuns ?? [];
-    command.showsRun = runs.some(({ runId }) => command.runIds.has(runId));
+    const runs = ((yield* engine.getThreadShell(listThreadId))?.ciRuns ?? []).filter(({ runId }) =>
+      command.runIds.has(runId),
+    );
+    command.runGoesOn = runs.some(
+      ({ status }) => status !== "completed" && status !== "unreadable",
+    );
+    if (command.runGoesOn) command.showsRun = true;
+    // The thread keeps a few finished runs only.
+    if (command.runGoesOn || runs.length === 0) return command.showsRun;
+    const runsEndedAt = Math.max(
+      ...runs.map(({ addedAt, completedAt }) => Date.parse(completedAt ?? addedAt)),
+    );
+    const failedAlone =
+      hasFailed(command) && runs.every(({ conclusion }) => conclusion === "success");
+    command.showsRun = (command.endedAt ?? now) < runsEndedAt + (failedAlone ? 0 : SHOWN_AFTER_MS);
     return command.showsRun;
   });
 
@@ -634,8 +684,10 @@ const make = Effect.gen(function* () {
       const listThreadId = listThreads.get(command.threadId);
       if (listThreadId !== undefined && waiting.has(listThreadId)) continue;
       commands.delete(command.itemId);
-      over.add(command.itemId);
-      dropOldest(over);
+      const mayTell = command.end?.kind === "lost" && command.long && !command.announced;
+      const ids = mayTell ? lost : over;
+      ids.add(command.itemId);
+      dropOldest(ids);
     }
     for (const action of ended.actions) {
       if (waiting.has(action.threadId)) continue;
@@ -655,7 +707,10 @@ const make = Effect.gen(function* () {
   const nextLook = (waiting: ReadonlyMap<ThreadId, number>, now: number): number => {
     const due = [...waiting.values()];
     for (const command of commands.values()) {
-      if (command.end !== null || isWaitingForRun(command)) continue;
+      if (command.end !== null || isWaitingForRun(command)) {
+        if (command.showsRun) due.push(now + LOOK_INTERVAL_MS);
+        continue;
+      }
       const shownAt = command.startedAt + SHOWN_AFTER_MS;
       due.push(command.output === null ? Math.max(command.lookAt, shownAt) : command.lookAt);
     }
@@ -747,9 +802,11 @@ const make = Effect.gen(function* () {
     for (const command of commands.values()) {
       const listThreadId =
         command.announced || !isLong(command, now) ? null : yield* listThreadOf(command.threadId);
-      const shown = listThreadId !== null && !(yield* checkShownRun(command, listThreadId));
-      if (shown) add(listThreadId, commandRow(command));
-      if (command.end !== null) endedCommands.push(command);
+      const showsRun = listThreadId !== null && (yield* checkShownRun(command, listThreadId, now));
+      if (listThreadId !== null && !showsRun) add(listThreadId, commandRow(command));
+      // The run it failed beside may have succeeded without T3 Code knowing yet.
+      const awaitsRun = showsRun && command.runGoesOn && hasFailed(command);
+      if (command.end !== null && !awaitsRun) endedCommands.push(command);
     }
     for (const [threadId, all] of rows) {
       const running = all.filter(({ state }) => state === "running");
