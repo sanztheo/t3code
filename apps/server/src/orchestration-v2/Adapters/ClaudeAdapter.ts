@@ -282,7 +282,10 @@ import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   t3CodeOrchestrationInstructions,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+import {
+  buildRuntimeInstructions,
+  QUESTION_FORMAT_INSTRUCTIONS,
+} from "@t3tools/provider-core/server/runtimeInstructions";
 import {
   extractStreamedToolField,
   mcpToolPresentation,
@@ -3264,6 +3267,7 @@ export function makeClaudeQueryOptions(input: {
               (deviceInstructions
                 ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
                 : "")),
+        QUESTION_FORMAT_INSTRUCTIONS,
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
