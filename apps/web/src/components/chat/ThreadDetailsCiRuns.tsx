@@ -12,7 +12,6 @@ import {
   CircleSlashIcon,
   CircleXIcon,
   ExternalLinkIcon,
-  XIcon,
 } from "lucide-react";
 import { T, msg, useGT, useMessages, type Msg } from "gt-react";
 import { useState, useSyncExternalStore } from "react";
@@ -231,10 +230,12 @@ function CiRunDetails({
   environmentId,
   threadId,
   run,
+  onStopWatching,
 }: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly run: ThreadCiRun;
+  readonly onStopWatching: ((run: ThreadCiRun) => void) | null;
 }) {
   const target = {
     environmentId,
@@ -262,15 +263,22 @@ function CiRunDetails({
           )}
         </p>
       )}
-      <a
-        href={`https://${run.host}/${run.repository}/actions/runs/${run.runId}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-0.5 inline-flex items-center gap-1 py-0.5 text-muted-foreground hover:text-foreground [&>svg]:size-3"
-      >
-        <T>Open on GitHub</T>
-        <ExternalLinkIcon aria-hidden />
-      </a>
+      <div className="mt-0.5 flex items-center justify-between gap-2">
+        <a
+          href={`https://${run.host}/${run.repository}/actions/runs/${run.runId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 py-0.5 text-muted-foreground hover:text-foreground [&>svg]:size-3"
+        >
+          <T>Open on GitHub</T>
+          <ExternalLinkIcon aria-hidden />
+        </a>
+        {run.watching && onStopWatching !== null ? (
+          <Button variant="ghost-muted" size="micro" onClick={() => onStopWatching(run)}>
+            <T>Stop watching</T>
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -280,20 +288,20 @@ function CiRunRow({
   threadId,
   run,
   open,
-  onRemove,
+  onStopWatching,
 }: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly run: ThreadCiRun;
   readonly open: boolean;
-  readonly onRemove: ((run: ThreadCiRun) => void) | null;
+  readonly onStopWatching: ((run: ThreadCiRun) => void) | null;
 }) {
   const gt = useGT();
   const m = useMessages();
   const tone = runTone(run);
   return (
     <li>
-      <div className="group/ci-run relative flex min-w-0 items-start hover:bg-black/[0.035] dark:hover:bg-white/[0.08]">
+      <div className="flex min-w-0 items-start hover:bg-black/[0.035] dark:hover:bg-white/[0.08]">
         <SharedTooltipTrigger
           label={`${run.name} · ${run.repository}`}
           side="left"
@@ -327,30 +335,18 @@ function CiRunRow({
             className={cn(
               "mt-0.5 size-3 shrink-0 text-muted-foreground transition-transform",
               open && "rotate-90",
-              // The cross takes its place.
-              onRemove !== null &&
-                "group-focus-within/ci-run:invisible group-hover/ci-run:invisible pointer-coarse:invisible",
             )}
           />
         </SharedTooltipTrigger>
-        {onRemove !== null ? (
-          <span className="absolute end-1.5 top-0.5 opacity-0 group-focus-within/ci-run:opacity-100 group-hover/ci-run:opacity-100 pointer-coarse:opacity-100">
-            <Button
-              variant="ghost-muted"
-              size="icon-micro"
-              aria-label={
-                run.watching
-                  ? gt`Stop watching ${{ run: run.name }}`
-                  : gt`Remove ${{ run: run.name }}`
-              }
-              onClick={() => onRemove(run)}
-            >
-              <XIcon />
-            </Button>
-          </span>
-        ) : null}
       </div>
-      {open ? <CiRunDetails environmentId={environmentId} threadId={threadId} run={run} /> : null}
+      {open ? (
+        <CiRunDetails
+          environmentId={environmentId}
+          threadId={threadId}
+          run={run}
+          onStopWatching={onStopWatching}
+        />
+      ) : null}
     </li>
   );
 }
@@ -360,13 +356,13 @@ export function CiRunsSection({
   threadId,
   runs,
   compact,
-  onRemove,
+  onStopWatching,
 }: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly runs: ReadonlyArray<ThreadCiRun>;
   readonly compact: boolean;
-  readonly onRemove: ((run: ThreadCiRun) => void) | null;
+  readonly onStopWatching: ((run: ThreadCiRun) => void) | null;
 }) {
   const gt = useGT();
   const { collapsed, openRun } = useCiRunsViewStore(
@@ -448,7 +444,7 @@ export function CiRunsSection({
               threadId={threadId}
               run={run}
               open={openRun === runKey(run)}
-              onRemove={onRemove}
+              onStopWatching={onStopWatching}
             />
           ))}
         </ul>
@@ -477,7 +473,7 @@ export function ThreadDetailsCiRuns({
       threadId={threadId}
       runs={runs}
       compact={compact}
-      onRemove={
+      onStopWatching={
         canOperate
           ? ({ host, repository, runId }) =>
               void unwatch({ environmentId, input: { threadId, host, repository, runId } })
