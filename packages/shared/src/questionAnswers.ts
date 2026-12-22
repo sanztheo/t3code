@@ -108,3 +108,36 @@ export function questionAnswerEntries(
     };
   });
 }
+
+function answerParts(value: unknown): string[] {
+  if (typeof value === "string") return value.trim() === "" ? [] : [value];
+  if (Array.isArray(value)) return value.flatMap(answerParts);
+  const nested = record(value);
+  return nested ? answerParts(nested.answers) : [];
+}
+
+/** What the user picked and what they wrote themselves, which an option's text never covers. */
+export function splitQuestionAnswer(
+  question: Pick<OrchestrationV2UserInputQuestion, "id" | "options" | "multiSelect" | "required">,
+  answer: UserInputAttachmentAnswerPayload | undefined,
+) {
+  type Option = (typeof question.options)[number];
+  const attachments = answer?.attachmentsByQuestionId[question.id] ?? [];
+  const value = answer?.answers[question.id];
+  const parts = answerParts(stripAttachmentPathLines(value, attachments));
+  const names = (part: string, option: Option) => part === option.value || part === option.label;
+  const chosen = question.options.filter((option) => parts.some((part) => names(part, option)));
+  const wrote = parts
+    .filter((part) => !question.options.some((option) => names(part, option)))
+    .map(composerContextProviderTextForDisplay);
+  const noneSelected = Boolean(
+    question.multiSelect && !question.required && Array.isArray(value) && value.length === 0,
+  );
+  return {
+    chosen,
+    wrote: wrote.length > 0 ? wrote.join("\n\n") : null,
+    attachments,
+    noneSelected,
+    answered: chosen.length > 0 || wrote.length > 0 || attachments.length > 0 || noneSelected,
+  };
+}

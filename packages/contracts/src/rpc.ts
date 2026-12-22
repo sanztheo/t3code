@@ -27,6 +27,7 @@ import {
   ThreadContextBreakdownError,
   ThreadContextBreakdownInput,
 } from "./threadContext.ts";
+import { ThreadDecisions, ThreadDecisionsError, ThreadDecisionsInput } from "./threadDecisions.ts";
 import {
   PeerLink,
   PeerLinkClientPairingInput,
@@ -594,6 +595,7 @@ export const WS_METHODS = {
 
   providerUploadFeedback: "provider.uploadFeedback",
   threadContextBreakdown: "threadContext.breakdown",
+  threadDecisionsList: "threadDecisions.list",
   providerMcpSignInStart: "provider.mcpSignIn.start",
   mcpGatewayServers: "mcpGateway.servers",
   mcpServerIcons: "mcpGateway.serverIcons",
@@ -2065,6 +2067,12 @@ const WsThreadContextBreakdownRpc = Rpc.make(WS_METHODS.threadContextBreakdown, 
   error: Schema.Union([ThreadContextBreakdownError, EnvironmentAuthorizationError]),
 });
 
+const WsThreadDecisionsListRpc = Rpc.make(WS_METHODS.threadDecisionsList, {
+  payload: ThreadDecisionsInput,
+  success: ThreadDecisions,
+  error: Schema.Union([ThreadDecisionsError, EnvironmentAuthorizationError]),
+});
+
 const WsProviderUploadFeedbackRpc = Rpc.make(WS_METHODS.providerUploadFeedback, {
   payload: ProviderUploadFeedbackInput,
   success: ProviderUploadFeedbackResult,
@@ -3042,6 +3050,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsMcpAppsUpdateModelContextRpc,
   WsProviderUploadFeedbackRpc,
   WsThreadContextBreakdownRpc,
+  WsThreadDecisionsListRpc,
   WsProviderMcpSignInStartRpc,
   WsProviderMcpSignInCompleteRpc,
   WsMcpGatewayServersRpc,
