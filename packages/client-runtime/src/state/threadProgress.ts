@@ -55,7 +55,9 @@ export function resolveThreadProgress(
   }
   const ciRunStartedAt = (thread.ciRuns ?? []).reduce<string | null>((oldest, run) => {
     const startedAt = run.startedAt ?? run.addedAt;
-    return run.watching && (oldest === null || startedAt < oldest) ? startedAt : oldest;
+    return run.watching && !run.quiet && (oldest === null || startedAt < oldest)
+      ? startedAt
+      : oldest;
   }, null);
   if (ciRunStartedAt !== null) return progress({ kind: "ci", startedAt: ciRunStartedAt });
   const agents = thread.runningSubagentCount ?? 0;
