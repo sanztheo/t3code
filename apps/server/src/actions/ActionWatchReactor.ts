@@ -48,7 +48,7 @@ import { saveIntervalMs } from "./threadActions.ts";
 /** A command without an announcement is shown once it ran this long. */
 const SHOWN_AFTER_MS = 60_000;
 /** Between two looks at the processes and outputs of what still runs. */
-export const LOOK_INTERVAL_MS = 15_000;
+const LOOK_INTERVAL_MS = 15_000;
 /** Lets the lines of one step, or the start of several tools, come together. */
 const SETTLE = "250 millis";
 /** How long a tool that died waits for its command's exit code. */
