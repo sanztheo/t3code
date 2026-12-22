@@ -22,6 +22,7 @@
     "./canonicalDigest": "./src/canonicalDigest.ts",
     "./chatAttachment": "./src/chatAttachment.ts",
     "./checkpointDiff": "./src/checkpointDiff.ts",
+    "./ciRun": "./src/ciRun.ts",
     "./clientRpcPermissions": "./src/clientRpcPermissions.ts",
     "./composerContext": "./src/composerContext.ts",
     "./composerContextClipboard": "./src/composerContextClipboard.ts",
