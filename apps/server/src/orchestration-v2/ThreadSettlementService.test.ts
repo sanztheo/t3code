@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { ProjectId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ThreadAction } from "@t3tools/contracts/threadAction";
 import * as DateTime from "effect/DateTime";
 
 import type * as ProjectionStore from "./ProjectionStore.ts";
@@ -118,6 +119,31 @@ describe("isAutoSettlementCandidate", () => {
         NOW_MS,
       ),
     ).toBe(false);
+  });
+
+  it("waits for a tool that announced itself, until it falls silent", () => {
+    const running = {
+      id: "a1",
+      parentId: null,
+      title: "Ship",
+      announced: true,
+      state: "running",
+      announcedEnd: null,
+      exitCode: null,
+      note: null,
+      step: null,
+      progress: null,
+      url: null,
+      startedAt: DateTime.formatIso(at(-10 * 60 * 60 * 1_000)),
+      endedAt: null,
+      updatedAt: DateTime.formatIso(at(-60_000)),
+    } satisfies ThreadAction;
+    const settles = (action: ThreadAction) =>
+      ThreadSettlementService.isAutoSettlementCandidate(shell({ actions: [action] }), NOW_MS);
+    expect(settles(running)).toBe(false);
+    expect(settles({ ...running, updatedAt: running.startedAt })).toBe(true);
+    expect(settles({ ...running, announced: false })).toBe(true);
+    expect(settles({ ...running, state: "failed" })).toBe(true);
   });
 
   it("keeps snoozed threads snoozed until a fresh failure or timer wake", () => {
