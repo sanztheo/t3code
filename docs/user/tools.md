@@ -6,6 +6,11 @@ Mark credentials **Secret**. Supply keys and sign in again on each host. To conn
 
 Command servers normally start on demand. Enable **Start with every session** for file watchers or ports. Codex and Claude pick up changes on the next message after background work finishes. Claude also waits for a one-time scheduled wakeup. For stale tools or startup failures run **Restart agent session** in the command palette.
 
+**Found in your agents** also names your claude.ai account's connectors, which Claude loads in every session. **Turn
+off** keeps a server or connector out of the Claude and Codex sessions T3 Code starts, without
+touching the agent's config or your account. A running Claude conversation follows on its next
+message, a Codex one when its session next starts. You can also ask an agent to turn one off or on.
+
 ## MCP servers
 
 To edit `~/.t3/userdata/settings.json` on the host, use lowercase names starting with a letter, up to 48 letters, digits, underscores or hyphens. Names `t3-code` and `t3-code-direct` are reserved. Use variable references for secrets. Invalid JSON can reset behavior to defaults until fixed.
