@@ -114,6 +114,7 @@ import {
   shouldRecedeThreadListRow,
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
+import { resolveThreadProgress } from "@t3tools/client-runtime/state/thread-progress";
 import {
   animateSidebarLayoutChanges,
   resolveSidebarRowAccessibility,
@@ -160,6 +161,7 @@ import {
   SidebarThreadHostPressureIcon,
   SidebarThreadHostPressureLine,
 } from "./SidebarThreadHostPressure";
+import { SidebarThreadProgress } from "./SidebarThreadProgress";
 import { ThreadTokenTotal, ThreadTokenTotalsFacts } from "./ThreadTokenTotals";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import {
@@ -1603,6 +1605,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       )}
     />
   ) : null;
+  const environmentHidden = props.layout.hidden.some((token) => token.id === "environment");
   const compactEnvironment =
     props.environmentLabel === null ? null : (
       <SharedTooltipTrigger
@@ -1618,6 +1621,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       >
         {environmentIcon}
       </SharedTooltipTrigger>
+    );
+  // Sample rows keep the name, so the layout editor shows the item being arranged.
+  const progress = props.preview ? null : resolveThreadProgress(thread);
+  // Takes the machine name's place, whose icon keeps the name in its tooltip.
+  const progressItem =
+    progress === null ? null : (
+      <span
+        className={cn(
+          "flex items-center gap-1.5 text-secondary-label text-xs",
+          sidebarRowItemFlexClassName({ id: "environment", form: null, key: "progress" }, true),
+        )}
+      >
+        {environmentHidden ? null : compactEnvironment}
+        <SidebarThreadProgress environmentId={thread.environmentId} progress={progress} />
+      </span>
     );
   // A worktree's own icon names its branch too, so icon only keeps it for worktree threads.
   const compactBranch = checkoutThread.worktreePath?.trim() ? (
@@ -1697,6 +1715,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : null;
       case "environment":
         if (props.environmentLabel === null) return null;
+        if (progressItem !== null) return progressItem;
         return token.form === "compact" ? (
           compactEnvironment
         ) : (
@@ -1907,6 +1926,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           (titleWraps ? (titleGrows ? "min-h-5 items-start" : "h-10 items-start") : "h-5"),
       )}
     >
+      {/* With the machine item hidden, progress leads this line, but never adds the line. */}
+      {environmentHidden ? progressItem : null}
       {renderLine("bottom", tokensFor("bottom"))}
     </div>
   );
