@@ -2264,6 +2264,73 @@ it.effect(
     }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("SQL and memory shells count the newest run's open task list", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = yield* addRolledBackRecoveryCandidate("task-progress");
+    const initial = yield* store.getThreadProjection(threadId);
+    const at = initial.updatedAt;
+    const newestRun = {
+      ...initial.runs[0]!,
+      id: RunId.make("run:task-progress:newest"),
+      ordinal: 2,
+      status: "running" as const,
+      completedAt: null,
+    };
+    yield* store.apply({
+      id: EventId.make("event:task-progress:run"),
+      type: "run.created",
+      threadId,
+      occurredAt: at,
+      payload: newestRun,
+    });
+    const write = (
+      name: string,
+      runId: RunId,
+      status: "active" | "superseded",
+      steps: ReadonlyArray<"completed" | "running" | "pending">,
+    ) =>
+      store.apply({
+        id: EventId.make(`event:task-progress:${name}:${status}`),
+        type: "plan.updated",
+        threadId,
+        runId,
+        occurredAt: at,
+        payload: {
+          id: PlanId.make(`plan:task-progress:${name}`),
+          threadId,
+          runId,
+          nodeId: NodeId.make(`node:task-progress:${name}`),
+          kind: "todo_list",
+          status,
+          steps: steps.map((step, index) => ({
+            id: `${index}`,
+            text: `Step ${index}`,
+            status: step,
+          })),
+        },
+      });
+    const assertProgress = Effect.fnUntraced(function* (
+      expected: { completed: number; running: number; total: number } | undefined,
+    ) {
+      const shells = [
+        yield* store.getThreadShell(threadId),
+        (yield* store.getShellSnapshot()).threads.find((row) => row.id === threadId),
+        ProjectionStore.threadShellFromProjection(yield* store.getThreadProjection(threadId)),
+      ];
+      for (const shell of shells) assert.deepEqual(shell?.taskProgress, expected);
+    });
+
+    yield* assertProgress(undefined);
+    yield* write("newest", newestRun.id, "active", ["completed", "running", "pending"]);
+    // Written later, but by an earlier run.
+    yield* write("older", initial.runs[0]!.id, "active", ["pending"]);
+    yield* assertProgress({ completed: 1, running: 1, total: 3 });
+    yield* write("newest", newestRun.id, "superseded", ["completed", "running", "pending"]);
+    yield* assertProgress({ completed: 0, running: 0, total: 1 });
+  }).pipe(Effect.provide(layerTest)),
+);
+
 const addOrphanedRecoveryCandidate = Effect.fn("addOrphanedRecoveryCandidate")(function* (
   suffix: string,
 ) {
