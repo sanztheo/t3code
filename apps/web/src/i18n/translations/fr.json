@@ -13042,7 +13042,7 @@
   "368bd5c8d1504c27": "Lecture des étapes…",
   "a4dde103df96c518": "Aucune étape annoncée",
   "79e9a870840c4235": "Annoncé par l’outil",
-  "82c284fcc8b3ffcb": [["count"], " terminées"],
+  "82c284fcc8b3ffcb": ["Terminé : ", ["count"]],
   "006a72b98f6f70ac": "Afficher les actions",
   "c8e0ed79e3371089": "Masquer les actions",
   "9fe2138f65f17c92": "Personnalisées",

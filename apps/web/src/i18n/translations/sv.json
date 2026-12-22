@@ -12723,7 +12723,7 @@
   "368bd5c8d1504c27": "Läser stegen…",
   "a4dde103df96c518": "Inga steg meddelade",
   "79e9a870840c4235": "Meddelat av verktyget",
-  "82c284fcc8b3ffcb": [["count"], " avslutade"],
+  "82c284fcc8b3ffcb": ["Avslutat: ", ["count"]],
   "006a72b98f6f70ac": "Visa åtgärder",
   "c8e0ed79e3371089": "Dölj åtgärder",
   "9fe2138f65f17c92": "Anpassade",
