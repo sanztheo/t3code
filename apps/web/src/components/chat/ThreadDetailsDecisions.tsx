@@ -91,7 +91,10 @@ function LoadedDecisions({
     >
       <div>
         {/* Five rows, and the edge of a sixth to say it scrolls. */}
-        <ul className="m-0 max-h-64 list-none overflow-y-auto p-0">
+        <ul
+          data-thread-details-decision-list
+          className="m-0 max-h-64 list-none overflow-y-auto p-0"
+        >
           {(expanded ? rows : rows.slice(0, 1)).map((row) => (
             <li key={row.key}>
               <ThreadDetailsControl multiline onClick={() => setOpenKey(row.key)}>
