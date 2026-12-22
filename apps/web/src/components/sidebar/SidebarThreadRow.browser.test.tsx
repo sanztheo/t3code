@@ -250,9 +250,9 @@ describe("sidebar thread progress", () => {
         taskProgress,
         runningSubagentCount: 3,
       };
-      // The steps stay open in the list the finished thread keeps.
-      const closed = { ...open, latestRun: null, runtime: null, runningSubagentCount: 0 };
-      const row = (thread: typeof open | typeof closed) => (
+      const idle = { ...open, latestRun: null, runtime: null, runningSubagentCount: 0 };
+      const closed = { ...idle, taskProgress: { completed: 48, running: 0, total: 48 } };
+      const row = (thread: typeof open | typeof idle) => (
         <ul>
           <SortableThreadRow {...rowProps({ variant, thread, environmentLabel: machine })} />
         </ul>
@@ -301,6 +301,10 @@ describe("sidebar thread progress", () => {
       expect(word.scrollWidth).toBeGreaterThan(word.clientWidth);
       expect(screen.getByText("31/48").element()).toBeVisible();
       expectRoomForLineEnd();
+
+      // Open tasks outlast the turn, with nothing to wait for.
+      await screen.rerender(row(idle));
+      expect(screen.container.querySelector("[data-sidebar-progress]")!.textContent).toBe("31/48");
 
       await screen.rerender(row(closed));
       expect(screen.getByText(machine).element()).toBeVisible();
