@@ -202,6 +202,22 @@ it("says how each action ended, and calls none a success that did not announce i
   );
 });
 
+it("names the child that still runs after its parent ended, in the compact card", async () => {
+  const ended = { ...action, state: "stopped" as const, endedAt: action.startedAt };
+  await using screen = await render(
+    <ActionsSection
+      environmentId={environmentId}
+      threadId={ThreadId.make("compact-actions")}
+      runs={[finished]}
+      actions={[ended, { ...action, id: "bench", parentId: action.id, title: "Bench" }]}
+      compact
+      onStopWatching={null}
+    />,
+  );
+  await expect.element(screen.getByText("Bench")).toBeVisible();
+  await expect.element(screen.getByText("1 running")).toBeVisible();
+});
+
 it("puts an action among the runs by age, its child under it, and opens on its steps", async () => {
   const id = ThreadId.make("nested-actions");
   const steps = [
@@ -254,7 +270,7 @@ it("puts an action among the runs by age, its child under it, and opens on its s
   await screen.getByRole("button", { name: /Running: Release/ }).click();
   await expect.element(screen.getByRole("link", { name: "ci.example.com" })).toBeVisible();
   await expect.element(screen.getByText("Announced by the tool")).toBeVisible();
-  expect(rows[1]?.querySelector("ol > li")?.textContent).toBe("Succeeded: Checks3m 10s");
+  expect(rows[1]?.querySelector("ol > li")?.textContent).toBe("Finished: Checks3m 10s");
   expect(rows[1]?.querySelector("ol > li:last-child")?.textContent).toContain(
     "Running: Merge queue",
   );
