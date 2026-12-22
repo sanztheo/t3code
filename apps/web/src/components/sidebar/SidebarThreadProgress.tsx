@@ -10,16 +10,44 @@ import { n, part, plural, useGT, useMessages } from "gt-react";
 import { cn } from "~/lib/utils";
 import { useNowMinute } from "../../hooks/useNowMinute";
 
-/** Subscribes to the minute tick itself, so only rows with an open run render on it. */
+/** Subscribes to the minute tick, so only the components that show an age may call it. */
+function useAge(environmentId: EnvironmentId, startedAt: string) {
+  const messages = useMessages();
+  const now = toServerClock(environmentId, Date.parse(`${useNowMinute()}:00.000Z`));
+  return formatWorkingDurationLabel(Math.max(60_000, now - Date.parse(startedAt)), messages);
+}
+
 function CiRunWait(props: { environmentId: EnvironmentId; startedAt: string }) {
   const gt = useGT();
-  const messages = useMessages();
-  const now = toServerClock(props.environmentId, Date.parse(`${useNowMinute()}:00.000Z`));
-  const age = formatWorkingDurationLabel(
-    Math.max(60_000, now - Date.parse(props.startedAt)),
-    messages,
-  );
+  const age = useAge(props.environmentId, props.startedAt);
   return gt({ context: "a thread waits on a GitHub Actions run of this age" })`CI ${{ age }}`;
+}
+
+function ActionAge(props: { environmentId: EnvironmentId; startedAt: string }) {
+  return useAge(props.environmentId, props.startedAt);
+}
+
+/** The name gives way first: the count or the age is what changes. */
+function ActionWait(props: {
+  environmentId: EnvironmentId;
+  action: Extract<ThreadProgressWait, { kind: "action" }>["action"];
+}) {
+  const gt = useGT();
+  const { title, progress, startedAt } = props.action;
+  return (
+    <span className="flex min-w-0 gap-1">
+      <span className="min-w-0 truncate">
+        {title ?? gt({ context: "a command an agent ran without naming it" })`Command`}
+      </span>
+      <span className="shrink-0">
+        {progress === null ? (
+          <ActionAge environmentId={props.environmentId} startedAt={startedAt} />
+        ) : (
+          `${progress.done}/${progress.total}`
+        )}
+      </span>
+    </span>
+  );
 }
 
 function WaitWord(props: { environmentId: EnvironmentId; waitsOn: ThreadProgressWait }) {
@@ -28,6 +56,8 @@ function WaitWord(props: { environmentId: EnvironmentId; waitsOn: ThreadProgress
   switch (waitsOn.kind) {
     case "user":
       return gt({ context: "what a thread waits on" })`waiting for you`;
+    case "action":
+      return <ActionWait environmentId={props.environmentId} action={waitsOn.action} />;
     case "ci":
       return <CiRunWait environmentId={props.environmentId} startedAt={waitsOn.startedAt} />;
     case "agents":
