@@ -16,6 +16,7 @@ import {
 import {
   compactDynamicToolOutput,
   mcpToolResultOutput,
+  REMOVED_OUTPUT_NOTE,
   THREAD_ACTION_TOOLS,
   toolOutputImageBlocks,
   toolOutputImages,
@@ -531,7 +532,7 @@ export function fileReadExcerpt(
       ? { path: path ?? envelope[1], startLine: lines.length > 0 && bounded ? start : null, lines }
       : null;
   }
-  if (raw === null) return null;
+  if (raw === null || raw.startsWith(REMOVED_OUTPUT_NOTE)) return null;
 
   const header = /^Read file (.+), lines (\d+)-(\d+)\r?\n/.exec(raw);
   if (header?.[1] !== undefined) {
