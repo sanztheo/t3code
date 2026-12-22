@@ -14,13 +14,14 @@ export type CiRunIntent = {
   readonly repository: CiRepository | null;
 } & (
   | { readonly kind: "run" | "rerun"; readonly runId: number }
+  /** The command printed the run's address, `listed` when it asked GitHub for anyone's runs. */
+  | { readonly kind: "printed"; readonly runId: number; readonly listed: boolean }
   /** The runs a push or a new pull request starts on a commit. */
   | { readonly kind: "commit"; readonly rev: string }
 );
 
-/** More printed runs than this is a listing, not one the command started. */
-const PRINTED_RUNS_MAX = 3;
-const CHECKED_RUNS_MAX = 6;
+/** More printed runs than this is a listing, of which the newest count. */
+const PRINTED_RUNS_MAX = 6;
 
 const MENTIONS_CI = /\bgh\b|\bgit\b[\s\S]*\bpush\b/u;
 const WORD_PIECE = /"((?:\\[\s\S]|[^"\\])*)"|'([^']*)'|\\([\s\S])|([\s()]+)|([^\s"'\\()]+)/gu;
@@ -35,12 +36,16 @@ const PUSHED_REF =
 const FLAGS_WITH_VALUE = new Set(
   "-R --repo -i --interval -j --job -a --attempt -q --jq -t --template --json".split(" "),
 );
-const READS = new Set("cat bat less more ls find curl jq".split(" "));
-/** They read a file only when nothing is piped into them. */
-const FILTERS = new Set("rg grep sed awk head tail".split(" "));
-const GIT_READS = new Set("log show diff grep".split(" "));
-const GH_READS =
-  /^(?:run (?:list|view)|pr (?:checks|view|list|status)|(?:api|search|issue|release|repo)\b)/u;
+const GH_LISTS =
+  /^(?:run list|pr (?:checks|view|list|status)|(?:api|search|issue|release|repo)\b)/u;
+/** What Claude answers for a command it moves to the background, after what it printed so far. */
+const BACKGROUND_LAUNCH =
+  /^Command [^\n]*\bOutput is being written to: ([^\n]+?[\\/]tasks[\\/]([\w-]+)\.output)\b/mu;
+/** How Claude ends the output file of a background command. */
+const BACKGROUND_END = /\[(?:exited with code (-?\d+)|killed)\]\s*$/u;
+
+/** The number that ends an unfinished output may still grow. */
+const withoutCutNumber = (output: string) => output.replace(/(?<!\d)\d+$/u, "");
 
 const isGitHubHost = (host: string) => host === "github.com" || host.endsWith(".ghe.com");
 
@@ -217,51 +222,54 @@ function pushIntents(
 function printedRuns(
   commands: ReadonlyArray<SimpleCommand>,
   gh: ReadonlyArray<ReturnType<typeof ghCommand>>,
+  loops: boolean,
   output: string,
-): ReadonlyArray<CiRunIntent> {
-  const printed = new Map<string, CiRunIntent>();
+): ReadonlyArray<Extract<CiRunIntent, { readonly kind: "printed" }>> {
+  const dispatches = gh.some(({ verb }) => verb === "workflow run");
+  const listed =
+    gh.some(({ verb, flags }) => GH_LISTS.test(verb) && !flags.has("--watch")) ||
+    commands.some(({ words }) => words[0] === "curl");
+  // It polls a repository, where anyone's run can start in the meantime.
+  if (listed && loops && !dispatches) return [];
+  const printed = new Map<string, Extract<CiRunIntent, { readonly kind: "printed" }>>();
   for (const [, host = "", repository = "", id = ""] of output.matchAll(RUN_URL)) {
     if (!isGitHubHost(host) && gh.length === 0) continue;
     printed.set(id, {
-      kind: "run",
+      kind: "printed",
       runId: Number(id),
+      listed,
       cwd: "",
       repository: { host: host.toLowerCase(), repository },
     });
   }
-  const dispatched = gh.filter(({ verb }) => verb === "workflow run").length;
-  if (printed.size <= dispatched) return [...printed.values()];
-  const waitsForChecks = gh.some(({ verb, flags }) => verb === "pr checks" && flags.has("--watch"));
-  const reads =
-    gh.some(({ verb, flags }) => GH_READS.test(verb) && !flags.has("--watch")) ||
-    commands.some(
-      ({ words: [name = "", subcommand = ""] }, index) =>
-        READS.has(name) ||
-        (FILTERS.has(name) && index === 0) ||
-        (name === "git" && GIT_READS.has(subcommand)),
-    );
-  return !reads && printed.size <= (waitsForChecks ? CHECKED_RUNS_MAX : PRINTED_RUNS_MAX)
+  return printed.size <= PRINTED_RUNS_MAX
     ? [...printed.values()]
-    : [];
+    : [...printed.values()]
+        .toSorted((left, right) => right.runId - left.runId)
+        .slice(0, PRINTED_RUNS_MAX)
+        .map((run) => ({ ...run, listed: true }));
 }
 
 /**
- * The CI runs a shell command waits for or starts. Anything it only lists or reads is left out,
- * and so is every run whose repository the command leaves unclear.
+ * The CI runs a shell command waits for, starts or prints. Runs whose repository it leaves unclear
+ * are left out.
  */
 export function ciRunIntents(command: {
   readonly input: string;
+  /** What it printed so far, or a part of it while it still runs. */
   readonly output: string;
   readonly ended: boolean;
   readonly succeeded: boolean;
 }): ReadonlyArray<CiRunIntent> {
-  const { input, output, ended, succeeded } = command;
+  const { input, ended, succeeded } = command;
+  const output = ended ? command.output : withoutCutNumber(command.output);
   const printsRuns = output.includes("/actions/runs/");
   if (!printsRuns && !MENTIONS_CI.test(input)) return [];
   const script = shellScript(input);
   const commands = simpleCommands(script);
   const gh = commands.filter(({ words }) => words[0] === "gh").map(ghCommand);
   const loops = /(?:^|[\s;&|])(?:sleep|while|until|for)\s/u.test(shellCode(script));
+  const printed = printsRuns ? printedRuns(commands, gh, loops, output) : [];
   const intents: Array<CiRunIntent> = [];
 
   for (const { verb, id, flags, known, repository, cwd } of gh) {
@@ -274,7 +282,16 @@ export function ciRunIntents(command: {
           : verb === "run watch"
             ? new Set(Array.from(output.matchAll(RUN_HEADER), ([, header = ""]) => header))
             : [];
-      for (const named of ids) intents.push({ kind: "run", runId: Number(named), ...place });
+      for (const named of ids) {
+        const runId = Number(named);
+        // A printed address names the repository for sure.
+        const address = printed.find((run) => run.runId === runId);
+        intents.push({
+          kind: "run",
+          runId,
+          ...(address === undefined ? place : { cwd: "", repository: address.repository }),
+        });
+      }
     }
     if (!ended) continue;
     if (verb === "run rerun" && id !== undefined && succeeded) {
@@ -288,28 +305,41 @@ export function ciRunIntents(command: {
       }
     }
   }
-  if (!ended) return intents;
+  intents.push(...printed);
 
-  const pushes = commands.flatMap((candidate) => {
-    const push = candidate.words[0] === "git" ? gitPush(candidate) : null;
-    return push === null ? [] : [push];
-  });
-  if (pushes.length > 0) intents.push(...pushIntents(pushes, output, succeeded));
+  if (ended) {
+    const pushes = commands.flatMap((candidate) => {
+      const push = candidate.words[0] === "git" ? gitPush(candidate) : null;
+      return push === null ? [] : [push];
+    });
+    if (pushes.length > 0) intents.push(...pushIntents(pushes, output, succeeded));
+  }
 
-  if (printsRuns) intents.unshift(...printedRuns(commands, gh, output));
   const seen = new Set<string>();
   return intents.filter((intent) => {
-    // A run's id is unique on its host, and a printed URL names the repository for sure.
+    // A run's id is unique on its host.
     const key =
       intent.kind === "commit"
         ? `${intent.cwd}\0${intent.rev}\0${intent.repository?.repository ?? ""}`
-        : `${intent.kind} ${intent.runId}`;
+        : `${intent.kind === "rerun" ? "rerun" : "run"} ${intent.runId}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
 }
 
-/** Whether the command waits for its run in the foreground, so its own end carries the result. */
-export const waitsForCiRun = (input: string) =>
-  /\bgh\s+run\s+watch\b/u.test(shellCode(shellScript(input)));
+/** The runs an unfinished output names. */
+export const printedRunIds = (output: string): ReadonlyArray<number> =>
+  Array.from(withoutCutNumber(output).matchAll(RUN_URL), ([, , , id]) => Number(id));
+
+/** The task and output file of a command that goes on in the background, or null. */
+export function backgroundLaunch(output: string | undefined) {
+  const [, file, taskId] = BACKGROUND_LAUNCH.exec(output ?? "") ?? [];
+  return file === undefined || taskId === undefined ? null : { file, taskId };
+}
+
+/** How a background command ended, or null while its output file does not tell. */
+export function backgroundEnd(output: string) {
+  const end = BACKGROUND_END.exec(output);
+  return end === null ? null : { killed: end[1] === undefined, succeeded: end[1] === "0" };
+}

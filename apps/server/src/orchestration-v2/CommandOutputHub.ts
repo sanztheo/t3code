@@ -18,6 +18,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -36,6 +37,7 @@ const COMMAND_OUTPUT_REPLACE_INTERVAL_MS = 500;
 const COMMAND_OUTPUT_MAX_APPEND_CHARS = 16 * 1024;
 /** Evict the least recently written command beyond this limit. */
 const MAX_LIVE_COMMANDS = 64;
+const MAX_CI_RUN_URL_CHARS = 300;
 /** Retain finished tails for settlements that omit output. */
 const MAX_FINISHED_COMMANDS = 16;
 const MAX_FINAL_SOURCE_CHARS = TERMINAL_OUTPUT_TAIL_CHARS * 4;
@@ -54,6 +56,8 @@ export interface CommandOutputHubShape {
   readonly append: (
     input: CommandOutputTarget & { readonly chunk: string; readonly replace?: boolean | undefined },
   ) => Effect.Effect<void>;
+  /** The chunks that name a CI run, as commands print them. */
+  readonly ciRunOutput: Stream.Stream<CommandOutputTarget & { readonly chunk: string }>;
   /** Retains the tail briefly for settlements without output; otherwise rows use persisted output. */
   readonly finish: (input: CommandOutputTarget) => Effect.Effect<void>;
   /** Running command rows store output at most once, so reads of a row take the live tail. */
@@ -118,6 +122,19 @@ export const make = Effect.gen(function* () {
   const tails = new Map<string, TerminalOutputState>();
   const finished = new Map<string, TerminalOutputState>();
   const subscribers = new Map<string, Set<Subscriber>>();
+  const ciRunOutput = yield* PubSub.sliding<CommandOutputTarget & { readonly chunk: string }>(64);
+  /** Ends of output that may hold only the start of a CI run's number. */
+  const cutCiRuns = new Map<string, string>();
+
+  const publishCiRuns = (target: CommandOutputTarget, key: string, chunk: string) => {
+    const text = (cutCiRuns.get(key) ?? "") + chunk;
+    cutCiRuns.delete(key);
+    if (!text.includes("/actions/runs/")) return Effect.void;
+    if (/\/actions\/runs\/\d*$/u.test(text)) {
+      setBounded(cutCiRuns, key, text.slice(-MAX_CI_RUN_URL_CHARS), MAX_LIVE_COMMANDS);
+    }
+    return PubSub.publish(ciRunOutput, { ...target, chunk: text });
+  };
 
   const wakeAll = (key: string, chunk: string, replace = false) =>
     Effect.forEach(
@@ -155,12 +172,15 @@ export const make = Effect.gen(function* () {
           subscriber.pendingAppend = "";
         }
       });
-      return wakeAll(key, chunk, replace === true);
+      return publishCiRuns(target, key, chunk).pipe(
+        Effect.andThen(wakeAll(key, chunk, replace === true)),
+      );
     });
 
   const finish: CommandOutputHubShape["finish"] = (target) =>
     Effect.sync(() => {
       const key = commandKey(target);
+      cutCiRuns.delete(key);
       const tail = tails.get(key);
       if (tail === undefined) return;
       tails.delete(key);
@@ -329,7 +349,13 @@ export const make = Effect.gen(function* () {
       return tail === undefined ? item : { ...item, output: tail.text };
     });
 
-  return CommandOutputHub.of({ append, finish, subscribe, withLiveOutput });
+  return CommandOutputHub.of({
+    append,
+    ciRunOutput: Stream.fromPubSub(ciRunOutput),
+    finish,
+    subscribe,
+    withLiveOutput,
+  });
 });
 
 export const layer: Layer.Layer<
