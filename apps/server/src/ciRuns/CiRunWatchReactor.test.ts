@@ -199,9 +199,9 @@ const setup = Effect.fn("setup")(function* (name: string, runId: number) {
     status: "running" | "completed" | "interrupted",
     input: string,
     output = "",
-    { owner = threadId, id = itemId } = {},
+    { owner = threadId, id = itemId, event = status as string } = {},
   ) =>
-    commit(`${id}-${status}`, (base) => ({
+    commit(`${id}-${event}`, (base) => ({
       ...base,
       type: "turn-item.updated",
       threadId: owner,
@@ -376,15 +376,21 @@ it.layer(layerTest)("CiRunWatchReactor", (it) => {
     }),
   );
 
-  it.effect("shows the run a command waits for, and leaves the result to it", () =>
+  it.effect.each([
+    { name: "shows the run a command waits for, and leaves the result to it", live: true },
+    { name: "does so for a provider that only updates the command's row", live: false },
+  ])("$name", ({ live }) =>
     Effect.gen(function* () {
-      const kit = yield* setup("live", 504);
+      const kit = yield* setup(live ? "live" : "row", 504);
       const { threadId, github, itemId } = kit;
       const hub = yield* CommandOutputHub.CommandOutputHub;
       yield* kit.startReactor;
       yield* kit.work;
       yield* kit.command("running", "./ship.sh");
-      yield* hub.append({ threadId, itemId, chunk: `CI: ${kit.url}\n` });
+      const output = `CI: ${kit.url}\n`;
+      yield* live
+        ? hub.append({ threadId, itemId, chunk: output })
+        : kit.command("running", "./ship.sh", output, { event: "progress" });
       yield* kit.pollUntil(kit.row, (row) => row?.watching === true);
 
       github.run = {
@@ -394,7 +400,7 @@ it.layer(layerTest)("CiRunWatchReactor", (it) => {
         completedAt: "1970-01-01T00:00:00Z",
       };
       yield* kit.pollUntil(kit.row, (row) => row?.conclusion === "success");
-      yield* kit.command("completed", "./ship.sh", `CI: ${kit.url}\ngreen\n`);
+      yield* kit.command("completed", "./ship.sh", `${output}green\n`);
       yield* kit.pollUntil(kit.row, (row) => row?.watching === false);
       assert.deepEqual(yield* kit.wakes, []);
     }),
