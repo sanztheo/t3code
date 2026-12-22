@@ -2823,6 +2823,14 @@ export const OrchestrationV2ThreadTokenTotals = Schema.Struct({
 });
 export type OrchestrationV2ThreadTokenTotals = typeof OrchestrationV2ThreadTokenTotals.Type;
 
+/** The steps of a thread's newest task list, counted by status; the rest are pending. */
+export const OrchestrationV2ThreadTaskProgress = Schema.Struct({
+  completed: NonNegativeInt,
+  running: NonNegativeInt,
+  total: NonNegativeInt,
+});
+export type OrchestrationV2ThreadTaskProgress = typeof OrchestrationV2ThreadTaskProgress.Type;
+
 export const OrchestrationV2ThreadShell = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -2920,6 +2928,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   lastTitleRegeneration: Schema.optional(Schema.NullOr(OrchestrationV2LastTitleRegeneration)),
   /** Absent until the thread or one it delegated to finishes a turn that reported usage. */
   tokenTotals: Schema.optional(OrchestrationV2ThreadTokenTotals),
+  /** Absent without a task list, or from older servers. */
+  taskProgress: Schema.optional(OrchestrationV2ThreadTaskProgress),
   deletedAt: Schema.NullOr(Schema.DateTimeUtc),
 });
 export type OrchestrationV2ThreadShell = typeof OrchestrationV2ThreadShell.Type;
@@ -3004,6 +3014,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   titleRegeneration: OrchestrationV2ThreadShell.fields.titleRegeneration,
   lastTitleRegeneration: OrchestrationV2ThreadShell.fields.lastTitleRegeneration,
   tokenTotals: OrchestrationV2ThreadShell.fields.tokenTotals,
+  taskProgress: OrchestrationV2ThreadShell.fields.taskProgress,
   deletedAt: Schema.optionalKey(OrchestrationV2ThreadShell.fields.deletedAt),
 } satisfies Record<Exclude<keyof typeof OrchestrationV2ThreadShell.fields, "id">, unknown>);
 export type OrchestrationV2ThreadShellPatch = typeof OrchestrationV2ThreadShellPatch.Type;
