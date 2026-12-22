@@ -79,7 +79,7 @@ esac
 exit 0
 `;
 
-export interface ActionPaths {
+interface ActionPaths {
   readonly program: string;
   /** One file per action, named by its id. */
   readonly log: string;
