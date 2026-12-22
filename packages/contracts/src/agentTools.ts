@@ -27,7 +27,7 @@ const MCP_SERVER_NAME_MAX_CHARS = 48;
 /** T3's own server, which every session already gets. */
 const T3_MCP_SERVER_NAME = "t3-code";
 /** Reserved for T3's own servers: Codex also gets a direct-only `t3-code-direct`. */
-const RESERVED_MCP_SERVER_NAMES: ReadonlySet<string> = new Set([
+export const RESERVED_MCP_SERVER_NAMES: ReadonlySet<string> = new Set([
   T3_MCP_SERVER_NAME,
   "t3-code-direct",
 ]);
@@ -259,6 +259,8 @@ export const AgentMcpServer = Schema.Struct({
   /** Absent when T3 can't run it: `sse` servers predate the HTTP transport T3 speaks. */
   transport: Schema.optionalKey(McpServerTransport),
   unsupported: Schema.optionalKey(Schema.Literal("sse")),
+  /** A connector of the user's claude.ai account, which has no transport either. */
+  connector: Schema.optionalKey(Schema.Boolean),
   /** Variables and headers whose written values the user enters again. */
   valuesToEnter: Schema.Array(Schema.String),
   /** Settings T3 keeps no place for, such as a working folder or timeouts. */

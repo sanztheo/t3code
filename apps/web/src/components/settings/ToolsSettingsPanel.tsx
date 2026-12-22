@@ -1024,42 +1024,57 @@ function AgentMcpServerRows({
   const ownSettings = settings ?? NO_AGENT_SERVER_SETTINGS;
   const configs = ownSettings.mcpServers;
   // The dimmed row and "Turn on" carry the off state; status text would widen the action column.
-  const turnedOff = (name: string) => (
+  const switchButton = (name: string, off: boolean) => (
     <EditControl lockedReason={switchLockedReason} disabledReason={editDisabledReason}>
       <Button
         size="sm"
-        variant="outline"
-        aria-label={gt`Turn ${{ server: name }} back on for agents in T3 Code`}
+        variant={off ? "ghost" : "outline"}
+        aria-label={
+          off
+            ? gt`Turn ${{ server: name }} off for agents in T3 Code`
+            : gt`Turn ${{ server: name }} back on for agents in T3 Code`
+        }
         disabled={!canSwitch || switchLockedReason !== undefined}
         onClick={() => {
           if (perServerUpdates) {
             void updateSettings({
               environmentId,
-              input: { patch: { setAgentMcpServerOff: { name, off: false } } },
+              input: { patch: { setAgentMcpServerOff: { name, off } } },
             });
             return;
           }
           void writeAgentMcpServerOff(
             environmentId,
             ownSettings.disabledAgentMcpServers,
-            { server: name, off: false },
+            { server: name, off },
             (disabledAgentMcpServers) =>
               updateSettings({ environmentId, input: { patch: { disabledAgentMcpServers } } }),
           );
         }}
       >
-        <T context="lets agents load an MCP server again">Turn on</T>
+        {off ? (
+          <T context="stops agents loading an MCP server">Turn off</T>
+        ) : (
+          <T context="lets agents load an MCP server again">Turn on</T>
+        )}
       </Button>
     </EditControl>
   );
+  // Only Claude and Codex sessions read the list, and a server T3 gives agents has its own switch.
+  const canTurnOff = (server: AgentMcpServer) =>
+    !isT3McpServer(ownSettings, server.name) &&
+    server.sources.some(
+      (source) =>
+        source.disabled !== true && (source.driver === "claudeAgent" || source.driver === "codex"),
+    );
   const section = (children: ReactNode, filter?: ReactNode) => (
     <SettingsSection
       id="agent-mcp-servers"
       title={gt`Found in your agents`}
       description={
         <T>
-          Servers from your agents' own configs. Adding one copies it to T3 Code without changing
-          their files.
+          Servers from your agents' own configs. Adding one copies it to T3 Code, and turning one
+          off skips it only there. Neither changes their files.
         </T>
       }
       headerAction={filter}
@@ -1163,7 +1178,7 @@ function AgentMcpServerRows({
         </div>
         {servers.map((server, index) => {
           const added = isAgentMcpServerInT3(server, configs);
-          const unsupported = server.transport === undefined;
+          const unsupported = server.transport === undefined && server.connector !== true;
           const off = isAgentMcpServerOff(ownSettings, server.name);
           const quiet = added || unsupported || off;
           const compactSources = formatAgentSourcesCompact(server.sources);
@@ -1197,6 +1212,10 @@ function AgentMcpServerRows({
                   <span className="block truncate text-xs leading-5 text-muted-foreground">
                     <T>SSE transport</T>
                   </span>
+                ) : server.connector ? (
+                  <span className="block truncate text-xs leading-5 text-muted-foreground">
+                    <T>Connector from your claude.ai account</T>
+                  </span>
                 ) : null}
               </div>
 
@@ -1216,10 +1235,11 @@ function AgentMcpServerRows({
                 </SharedTooltipTrigger>
               </div>
 
-              <div className="col-start-2 row-span-3 row-start-1 flex items-center justify-end @min-[42rem]/tools-table:col-start-4 @min-[42rem]/tools-table:row-span-1">
+              <div className="col-start-2 row-span-3 row-start-1 flex items-center justify-end gap-1.5 @min-[42rem]/tools-table:col-start-4 @min-[42rem]/tools-table:row-span-1">
+                {!off && canTurnOff(server) ? switchButton(server.name, true) : null}
                 {off ? (
-                  turnedOff(server.name)
-                ) : added ? (
+                  switchButton(server.name, false)
+                ) : server.connector ? null : added ? (
                   <SharedTooltipTrigger
                     render={
                       <span className="inline-flex cursor-default items-center gap-1 text-xs leading-5 text-muted-foreground" />
@@ -1274,7 +1294,7 @@ function AgentMcpServerRows({
               <McpServerTitle name={name} icon={undefined} command={false} dimmed />
             </div>
             <div className="col-start-2 row-start-1 flex items-center justify-end @min-[42rem]/tools-table:col-start-4">
-              {turnedOff(name)}
+              {switchButton(name, false)}
             </div>
           </div>
         ))}
