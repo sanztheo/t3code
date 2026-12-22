@@ -119,6 +119,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverPrepareTriage]: "server",
   [WS_METHODS.serverGetUsageSummary]: "server",
   [WS_METHODS.serverGetWrappedHistory]: "server",
+  [WS_METHODS.solvaUsageRead]: "server",
   [WS_METHODS.serverGetConversationUsage]: "server",
   [WS_METHODS.serverRefreshUsageRates]: "server",
   [WS_METHODS.serverSignalProcess]: "server",
