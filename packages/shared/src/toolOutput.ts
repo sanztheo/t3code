@@ -22,6 +22,9 @@ const HOME_WIDGET_SET_TOOL_NAME = "t3_widget_set";
 // 4,000 UTF-16 units stay inside MAX_PARSED_BYTES even as 3-byte characters.
 export const SEND_TO_USER_MAX_LENGTH = 4_000;
 
+/** Starts the text storage cleanup leaves in place of an old command's or tool's output. */
+export const REMOVED_OUTPUT_NOTE = "This output was removed to save disk space";
+
 const MAX_PARSED_BYTES = 16_384;
 const MAX_METADATA_BYTES = 8_192;
 const MAX_ID_LENGTH = 256;
