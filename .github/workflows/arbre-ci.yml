@@ -76,6 +76,10 @@ env:
     apps/server/src/oldOutputCleanup.test.ts
     apps/server/src/mcp/AgentMcpServers.test.ts
     apps/server/src/mcp/toolkits/environment/handlers.test.ts
+    apps/server/src/solvaUsage/SolvaUsage.test.ts
+    packages/client-runtime/src/solvaUsage.test.ts
+    apps/web/src/components/solvaUsage/SolvaUsagePage.browser.test.tsx
+    apps/web/src/components/CommandPalette.composition.browser.test.tsx
 
 jobs:
   check:
