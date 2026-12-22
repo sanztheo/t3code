@@ -36,6 +36,7 @@ export interface FoundMcpServer {
   readonly name: string;
   readonly transport?: McpServerTransport;
   readonly unsupported?: "sse";
+  readonly connector?: true;
   readonly valuesToEnter: ReadonlyArray<string>;
   readonly dropped: ReadonlyArray<string>;
   readonly disabled: boolean;
@@ -149,7 +150,7 @@ function parseMcpServersJson(text: string): ReadonlyArray<FoundMcpServer> {
   return isRecord(file) ? jsonServers(file.mcpServers) : [];
 }
 
-/** Claude's `.claude.json`: user servers, then each project's own. */
+/** Claude's `.claude.json`: user servers, each project's own, then the account's connectors. */
 export function parseClaudeJson(text: string): ReadonlyArray<FoundMcpServer> {
   const file: unknown = parseJsonc(text);
   if (!isRecord(file)) return [];
@@ -159,6 +160,16 @@ export function parseClaudeJson(text: string): ReadonlyArray<FoundMcpServer> {
     ...projects.flatMap(([folder, project]) =>
       isRecord(project) ? jsonServers(project.mcpServers, folder) : [],
     ),
+    // Connectors live in the claude.ai account; the file only remembers the names it has seen.
+    ...(Array.isArray(file.claudeAiMcpEverConnected) ? file.claudeAiMcpEverConnected : [])
+      .filter((name) => typeof name === "string")
+      .map((name) => ({
+        name,
+        connector: true as const,
+        valuesToEnter: [],
+        dropped: [],
+        disabled: false,
+      })),
   ];
 }
 

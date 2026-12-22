@@ -124,33 +124,33 @@ const mcpShared = {
   ...shared,
   dependencies: [...shared.dependencies, SecretRequests.SecretRequests, Project.ProjectService],
 };
+const McpServersView = Schema.Struct({
+  servers: Schema.Record(McpServerName, mcpServerFields(McpValueRead)),
+  agentServersOff: Schema.optionalKey(Schema.Array(Schema.String)),
+});
 const McpServersReadTool = Tool.make("t3_mcp_servers_read", {
   ...mcpShared,
   description:
-    "List the MCP servers this environment gives agents, or with `projectId` that project's own entries. A secret shows as `{ stored }`.",
+    "List the MCP servers this environment gives agents, or with `projectId` that project's own entries. A secret shows as `{ stored }`. `agentServersOff`: agents' own servers turned off.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: Schema.optional(ProjectId),
   }),
-  success: Schema.Struct({
-    servers: Schema.Record(McpServerName, mcpServerFields(McpValueRead)),
-  }),
+  success: McpServersView,
 })
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 const McpServerUpdateTool = Tool.make("t3_mcp_server_update", {
   ...mcpShared,
   description:
-    "Add, replace or remove (`server: null`) an MCP server this environment gives agents. Live full-access or default caller only. `command` (+ `args`, `env`) or `url` (+ `headers`, `oauth` for a client the user registered with a server that needs one, such as Google's). Values are saved as written, so a secret is `${ENV_VAR}`, `{ secretRef, prefix? }` from `request_secret`, or `{ stored: true }` to keep one. With `projectId`, that project only; there `{ enabled }` alone switches the environment's server.",
+    "Add, replace or remove (`server: null`) an MCP server this environment gives agents. Live full-access or default caller only. `command` (+ `args`, `env`) or `url` (+ `headers`, `oauth` for a client the user registered with a server that needs one, such as Google's). Values are saved as written, so a secret is `${ENV_VAR}`, `{ secretRef, prefix? }` from `request_secret`, or `{ stored: true }` to keep one. With `projectId`, that project only; there `{ enabled }` alone switches the environment's server. Without it, `{ enabled }` alone switches an agent's own server or connector, such as `claude.ai Linear`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: Schema.optional(ProjectId),
-    name: McpServerName,
+    name: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
     server: Schema.NullOr(mcpServerFields(McpValueWrite)),
   }),
-  success: Schema.Struct({
-    servers: Schema.Record(McpServerName, mcpServerFields(McpValueRead)),
-  }),
+  success: McpServersView,
 }).annotate(Tool.Destructive, true);
 export const EnvironmentToolkit = Toolkit.make(
   EnvironmentReadTool,

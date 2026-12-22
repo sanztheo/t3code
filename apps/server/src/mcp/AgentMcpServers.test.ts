@@ -109,6 +109,7 @@ it.effect("lists a server several agents share once, with each file", () =>
           old: { type: "sse", url: "https://old.example" },
           live: { type: "ws", url: "wss://live.example" },
         },
+        claudeAiMcpEverConnected: ["claude.ai Linear"],
       }),
     );
     yield* fs.makeDirectory(path.join(home, ".cursor"));
@@ -123,11 +124,17 @@ it.effect("lists a server several agents share once, with each file", () =>
       Effect.provideService(HostProcess.Environment, { CURSOR_CONFIG_DIR: path.join(home, "cli") }),
     );
     assert.deepStrictEqual(
-      servers.map(({ name, unsupported, sources }) => ({ name, unsupported, sources })),
+      servers.map(({ name, unsupported, connector, sources }) => ({
+        name,
+        unsupported,
+        connector,
+        sources,
+      })),
       [
         {
           name: "notes",
           unsupported: undefined,
+          connector: undefined,
           sources: [
             {
               agent: "Claude",
@@ -144,6 +151,19 @@ it.effect("lists a server several agents share once, with each file", () =>
         {
           name: "old",
           unsupported: "sse",
+          connector: undefined,
+          sources: [
+            {
+              agent: "Claude",
+              driver: ProviderDriverKind.make("claudeAgent"),
+              file: "~/.claude.json",
+            },
+          ],
+        },
+        {
+          name: "claude.ai Linear",
+          unsupported: undefined,
+          connector: true,
           sources: [
             {
               agent: "Claude",
