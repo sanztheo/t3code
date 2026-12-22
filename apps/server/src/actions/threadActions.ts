@@ -39,7 +39,7 @@ const sameThreadAction = (left: ThreadAction, right: ThreadAction) =>
   left.updatedAt === right.updatedAt;
 
 /** Between two saves of a thread's counters. Each save sends the whole thread again. */
-export const COUNTER_INTERVAL_MS = 15_000;
+const COUNTER_INTERVAL_MS = 15_000;
 /** Between two saves that only say a tool still talks. */
 const NEWS_INTERVAL_MS = 2 * 60_000;
 /** Between two saves of anything else, such as a start, a step or an end. */
