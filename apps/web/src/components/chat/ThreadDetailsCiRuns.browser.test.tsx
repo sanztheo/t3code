@@ -86,6 +86,26 @@ it("lists the newest run first, and a row's own click only opens and closes it",
   expect(onStopWatching).toHaveBeenCalledExactlyOnceWith(running);
 });
 
+it("shows five runs and scrolls to the others", async () => {
+  await using screen = await render(
+    <CiRunsSection
+      environmentId={environmentId}
+      threadId={ThreadId.make("many-runs")}
+      runs={Array.from({ length: 10 }, (_, index) => ({ ...finished, runId: index + 1 }))}
+      compact={false}
+      onStopWatching={null}
+    />,
+  );
+  const list = screen.getByRole("list").element();
+  const listBottom = list.getBoundingClientRect().bottom;
+  const whole = [...list.children].filter(
+    (row) => row.getBoundingClientRect().bottom <= listBottom,
+  );
+  expect(whole).toHaveLength(5);
+  list.scrollTop = list.scrollHeight;
+  expect(list.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(listBottom);
+});
+
 it("opens the failed job on its steps", async () => {
   const job: CiRunJob = {
     id: 1,
