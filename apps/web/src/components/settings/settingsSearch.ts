@@ -324,7 +324,7 @@ const SETTINGS_ROWS = [
       msg("Delete old browser artifacts"),
       msg("Delete old rotated logs"),
       msg(
-        "disk storage delete old browser artifacts screenshots captures rotated logs cleanup retention",
+        "disk storage delete old browser artifacts screenshots captures rotated logs command tool output cleanup retention",
       ),
     ],
   },

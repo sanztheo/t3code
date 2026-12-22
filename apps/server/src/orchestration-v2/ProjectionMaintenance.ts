@@ -79,6 +79,8 @@ const PURGE_BATCH_SIZE = 50;
 // Only the v2 migration made legacy receipts, so every later receipt has a higher rowid. This
 // holds the newest legacy thread receipt a pass left, and later passes read no further.
 const LEGACY_RECEIPTS_THROUGH = "legacy-receipts-through";
+// The rowid `oldOutputCleanup.ts` has walked to. A full VACUUM renumbers rows, so it clears this.
+export const OLD_OUTPUTS_EMPTIED_THROUGH = "old-outputs-emptied-through";
 // Titles default to the first message, so a tombstone cannot keep the real one.
 export const DELETED_THREAD_TITLE = "Deleted thread";
 
