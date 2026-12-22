@@ -167,16 +167,13 @@ export const make = Effect.gen(function* () {
     );
 
   const append: CommandOutputHubShape["append"] = (input) =>
-    Effect.gen(function* () {
+    Effect.suspend(() => {
       const target = { threadId: input.threadId, itemId: input.itemId };
       if (input.taskId !== undefined) {
-        yield* PubSub.publish(commandTasks, { ...target, taskId: input.taskId });
+        return Effect.asVoid(PubSub.publish(commandTasks, { ...target, taskId: input.taskId }));
       }
-      if (input.chunk.length === 0 && !input.replace) return;
+      if (input.chunk.length === 0 && !input.replace) return Effect.void;
       const key = commandKey(target);
-      if (input.chunk.length > 0) {
-        setBounded(outputTimes, key, yield* Clock.currentTimeMillis, MAX_LIVE_COMMANDS);
-      }
       const previous = tails.get(key);
       const recover = !input.replace && previous === undefined ? input.snapshot : undefined;
       const replace = input.replace === true || recover !== undefined;
@@ -192,9 +189,16 @@ export const make = Effect.gen(function* () {
       });
       // A replacement holds the whole output, so nothing cut earlier precedes it.
       if (replace) cutCiRuns.delete(key);
-      yield* publishCiRuns(target, key, chunk);
-      yield* wakeAll(key, chunk, replace);
+      return Effect.map(Clock.currentTimeMillis, (now) => {
+        if (input.chunk.length > 0) setBounded(outputTimes, key, now, MAX_LIVE_COMMANDS);
+      }).pipe(
+        Effect.andThen(publishCiRuns(target, key, chunk)),
+        Effect.andThen(wakeAll(key, chunk, replace)),
+      );
     });
+
+  const lastOutputAt: CommandOutputHubShape["lastOutputAt"] = (target) =>
+    Effect.sync(() => outputTimes.get(commandKey(target)) ?? null);
 
   const finish: CommandOutputHubShape["finish"] = (target) =>
     Effect.sync(() => {
@@ -374,7 +378,7 @@ export const make = Effect.gen(function* () {
     append,
     ciRunOutput: Stream.fromPubSub(ciRunOutput),
     commandTasks: Stream.fromPubSub(commandTasks),
-    lastOutputAt: (target) => Effect.sync(() => outputTimes.get(commandKey(target)) ?? null),
+    lastOutputAt,
     finish,
     subscribe,
     withLiveOutput,
