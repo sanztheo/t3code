@@ -13582,6 +13582,7 @@
       }
     ]
   ],
+  "a64c30b000d21c63": "Akcje",
   "e56ad0fd25259308": "Serwer",
   "a2e678c91d964003": [["count", "plural", { "one": ["Zaktualizowano ", ["count"], " serwer."], "few": ["Zaktualizowano ", ["count"], " serwery."], "many": ["Zaktualizowano ", ["count"], " serwerów."], "other": ["Zaktualizowano ", ["count"], " serwera."] }]],
   "7801e3c6a59955a4": "Połączone serwery są aktualne.",
