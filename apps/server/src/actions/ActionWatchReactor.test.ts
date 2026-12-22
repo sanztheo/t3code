@@ -245,7 +245,8 @@ const setup = Effect.fn("setup")(function* (name: string) {
     Effect.acquireRelease(
       Effect.sync(() => {
         const output = NodeFS.openSync(outputFile(taskId), "a");
-        const child = NodeChildProcess.spawn("/bin/sh", ["-c", line], {
+        // Claude runs bash or zsh. Another shell may redirect itself before it starts the tool.
+        const child = NodeChildProcess.spawn("/bin/bash", ["-c", line], {
           cwd: folder,
           stdio: ["pipe", output, "ignore"],
           env: {
