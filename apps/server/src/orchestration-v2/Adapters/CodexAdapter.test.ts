@@ -750,6 +750,7 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
     fileSystem: yield* FileSystem.FileSystem,
     idAllocator: yield* IdAllocator.IdAllocatorV2,
     serverConfig,
+    actionEnvironment: { T3CODE_ACTION: "/state/actions/action" },
     sampleUsage:
       options.sampleUsage ??
       (yield* CodexSampleUsage.CodexSampleUsage.pipe(
@@ -2053,6 +2054,10 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       assert.equal(config[T3_THREAD_ENV_KEY], `thread-${scenario}`);
       // Codex finds a server's saved tools by its env, so one that changes per load loses them.
       assert.notProperty(config, "mcp_servers.envprobe.env.T3CODE_LISTENER_OWNER");
+      assert.equal(
+        config["shell_environment_policy.set.T3CODE_ACTION"],
+        "/state/actions/action",
+      );
       // A gateway that only gets a browser server's package as an argument is another server.
       for (const name of ["envprobe", "gateway", "wrapped"])
         assert.equal(config[`mcp_servers.${name}.env.T3CODE_THREAD_ID`], `thread-${scenario}`);
