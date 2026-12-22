@@ -40,6 +40,7 @@ import {
   restartContinuationRun,
   restartStopRequested,
 } from "./RestartContinuation.ts";
+import { isCiRunWake } from "../ciRuns/ciRuns.ts";
 import {
   isBufferedProviderNotification,
   isDelegatedResultItem,
@@ -565,6 +566,7 @@ export const make = Effect.gen(function* () {
       const preparingMessageIds = new Set(
         unstartedRuns.flatMap((run) => (run.status === "preparing" ? [run.userMessageId] : [])),
       );
+      const ciRunWakeIds = new Set(queuedMessages.filter(isCiRunWake).map((message) => message.id));
       const retryableMessageIds = new Set(
         queuedMessages
           .filter(
@@ -861,6 +863,7 @@ export const make = Effect.gen(function* () {
         if (run.queueHeld === true && retryableRuns.length === 0) continue;
         // Recovery skips held queues, so a hold here would hide the step from the next restart.
         if (captureReleases && systemMessageIds.has(run.userMessageId)) continue;
+        if (run.queueHeld !== true && ciRunWakeIds.has(run.userMessageId)) continue;
         events.push({
           id: yield* allocateEventId(),
           type: "run.updated",
