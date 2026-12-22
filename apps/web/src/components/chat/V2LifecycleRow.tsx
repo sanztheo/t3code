@@ -1,11 +1,11 @@
-import { T, Var, msg, useGT, useMessages, type Msg } from "gt-react";
+import { T, Var, msg, part, plural, useGT, useMessages, type Msg } from "gt-react";
 import { textDirection } from "~/textDirection";
 import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { AgentElapsed } from "./AgentElapsed";
 import { projectedSubagentsToRuntime } from "@t3tools/client-runtime/state/subagentRuntime";
 import { use, type ReactNode } from "react";
-import { useThreadShell, useProject } from "../../state/entities";
+import { useThreadShell, useProject, useQuietThreadShellSelector } from "../../state/entities";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useLinkedThreadOpener } from "../../state/linkedThreadView";
@@ -86,6 +86,35 @@ import { T3Wordmark } from "../T3Wordmark";
 
 export type { HandoffTimelineRun } from "@t3tools/client-runtime/handoff";
 
+/** Says that Stop left the CI runs watched, for as long as one of them is under way. */
+function StillWatchedCiRuns({
+  threadRef,
+  stoppedAt,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly stoppedAt: number;
+}) {
+  const gt = useGT();
+  const count = useQuietThreadShellSelector(
+    threadRef,
+    (shell) =>
+      shell?.ciRuns?.filter((run) => run.watching && Date.parse(run.addedAt) <= stoppedAt).length ??
+      0,
+  );
+  return count === 0 ? null : (
+    <span className="opacity-70">
+      {" · "}
+      {gt`${plural(
+        { count },
+        {
+          one: part`${{ count }} CI run still watched`,
+          other: part`${{ count }} CI runs still watched`,
+        },
+      )}`}
+    </span>
+  );
+}
+
 export function V2LifecycleRow(props: {
   readonly item: OrchestrationV2TurnItem;
   readonly environmentId: EnvironmentId;
@@ -127,6 +156,10 @@ export function V2LifecycleRow(props: {
                 />
               </>
             ) : null}
+            <StillWatchedCiRuns
+              threadRef={scopeThreadRef(props.environmentId, item.threadId)}
+              stoppedAt={DateTime.toEpochMillis(item.updatedAt)}
+            />
           </span>
         }
         trailing={
