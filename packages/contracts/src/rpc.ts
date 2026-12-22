@@ -24,6 +24,11 @@ import {
 } from "./mcpApps.ts";
 import { CiRunJobsError, CiRunJobsInput, CiRunJobsResult } from "./ciRun.ts";
 import {
+  ThreadActionStepsError,
+  ThreadActionStepsInput,
+  ThreadActionStepsResult,
+} from "./threadAction.ts";
+import {
   ThreadContextBreakdown,
   ThreadContextBreakdownError,
   ThreadContextBreakdownInput,
@@ -598,6 +603,7 @@ export const WS_METHODS = {
   threadContextBreakdown: "threadContext.breakdown",
   threadDecisionsList: "threadDecisions.list",
   ciRunsJobs: "ciRuns.jobs",
+  actionsSteps: "actions.steps",
   providerMcpSignInStart: "provider.mcpSignIn.start",
   mcpGatewayServers: "mcpGateway.servers",
   mcpServerIcons: "mcpGateway.serverIcons",
@@ -2081,6 +2087,12 @@ const WsCiRunsJobsRpc = Rpc.make(WS_METHODS.ciRunsJobs, {
   error: Schema.Union([CiRunJobsError, EnvironmentAuthorizationError]),
 });
 
+const WsActionsStepsRpc = Rpc.make(WS_METHODS.actionsSteps, {
+  payload: ThreadActionStepsInput,
+  success: ThreadActionStepsResult,
+  error: Schema.Union([ThreadActionStepsError, EnvironmentAuthorizationError]),
+});
+
 const WsProviderUploadFeedbackRpc = Rpc.make(WS_METHODS.providerUploadFeedback, {
   payload: ProviderUploadFeedbackInput,
   success: ProviderUploadFeedbackResult,
@@ -3060,6 +3072,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsThreadContextBreakdownRpc,
   WsThreadDecisionsListRpc,
   WsCiRunsJobsRpc,
+  WsActionsStepsRpc,
   WsProviderMcpSignInStartRpc,
   WsProviderMcpSignInCompleteRpc,
   WsMcpGatewayServersRpc,
