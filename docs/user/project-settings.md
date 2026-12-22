@@ -16,6 +16,7 @@ For sparse checkout set `worktreeSparsePatternsPath` in `t3.json` to a repo-rela
 
 - **Uncommitted changes** protects tracked edits and untracked files. **Edited tracked files** protects only tracked edits. To keep ignored files like `.env` choose **Any local files**. Even protected worktrees can lose ignored `node_modules` and, except under **Any local files**, tagged caches. Reinstall dependencies manually.
 - Sending another message recreates a removed worktree on its branch or commit. **Scratch files have no Git recovery.** Inactivity and settlement rules also apply to scratch folders unless they contain a repository or enabled scheduled task.
+- **Old command output**: What commands and tools printed is removed 14 days after they finish, and the row says so. The conversation, the commands, their exit codes, file changes, and images are kept. Change the age or turn it off in **Settings → Maintenance → Artifacts and logs**.
 
 ## Keep the default branch current
 

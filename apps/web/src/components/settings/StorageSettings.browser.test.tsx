@@ -113,6 +113,7 @@ function setup() {
       worktreeUnchanged: false,
       browserArtifactsAfterDays: null,
       logsAfterDays: null,
+      commandOutputAfterDays: 14,
     },
     projectSettingsOverrides: {},
   };
