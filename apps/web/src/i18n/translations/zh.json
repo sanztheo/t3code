@@ -11954,38 +11954,14 @@
   "c777dcec7fc957e8": [["tokens"], " 个 token"],
   "4e2074d00b32859a": ["缓存读取 ", ["share"]],
   "c9b69a1ffc249075": "此聊天",
-  "0efd8794a03d40c9": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 个委派会话"]
-      }
-    ]
-  ],
+  "0efd8794a03d40c9": [["count", "plural", { "other": [["count"], " 个委派会话"] }]],
   "586d89e0be77a98c": "未命名对话",
-  "f4ce157d6c446534": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 个会话共 ", ["tokens"]]
-      }
-    ]
-  ],
+  "f4ce157d6c446534": [["count", "plural", { "other": [["count"], " 个会话共 ", ["tokens"]] }]],
   "25e451e31628e9de": "已委派",
   "21d30bea8c20628d": "无法读取对话。",
   "5972b33c27e95001": ["目前 ", ["tokens"], " 个 token"],
   "584a1023bdbd0dfd": "定义",
-  "4101f92b3ad7578c": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 个步骤"]
-      }
-    ]
-  ],
+  "4101f92b3ad7578c": [["count", "plural", { "other": [["count"], " 个步骤"] }]],
   "a64c30b000d21c63": "操作",
   "02c23a4f82e87208": "无法读取作业。",
   "38c319389ab25605": "正在读取作业…",

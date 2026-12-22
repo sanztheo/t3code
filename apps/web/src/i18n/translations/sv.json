@@ -12667,41 +12667,14 @@
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "4e2074d00b32859a": [["share"], " lästa från cache"],
   "c9b69a1ffc249075": "Den här chatten",
-  "0efd8794a03d40c9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " delegerad tråd"],
-        "other": [["count"], " delegerade trådar"]
-      }
-    ]
-  ],
+  "0efd8794a03d40c9": [["count", "plural", { "one": [["count"], " delegerad tråd"], "other": [["count"], " delegerade trådar"] }]],
   "586d89e0be77a98c": "Namnlös konversation",
-  "f4ce157d6c446534": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["tokens"], " i ", ["count"], " tråd"],
-        "other": [["tokens"], " i ", ["count"], " trådar"]
-      }
-    ]
-  ],
+  "f4ce157d6c446534": [["count", "plural", { "one": [["tokens"], " i ", ["count"], " tråd"], "other": [["tokens"], " i ", ["count"], " trådar"] }]],
   "25e451e31628e9de": "Delegerat",
   "21d30bea8c20628d": "Konversationerna kunde inte läsas.",
   "5972b33c27e95001": [["tokens"], " tokens hittills"],
   "584a1023bdbd0dfd": "Definition",
-  "4101f92b3ad7578c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " steg"],
-        "other": [["count"], " steg"]
-      }
-    ]
-  ],
+  "4101f92b3ad7578c": [["count", "plural", { "one": [["count"], " steg"], "other": [["count"], " steg"] }]],
   "a64c30b000d21c63": "Åtgärder",
   "02c23a4f82e87208": "Det gick inte att läsa jobben.",
   "38c319389ab25605": "Läser jobben…",
