@@ -66,7 +66,10 @@ const make = Effect.gen(function* () {
           "-c",
           'ulimit -n 256 2>/dev/null; PATH="$PATH:/usr/sbin" exec lsof "$@"',
           "lsof",
-          ...["-n", "-P", "-w", "-a", "-d", "1", ...who, "-Fpn"],
+          "-nPwa",
+          "-d1",
+          ...who,
+          "-Fpn",
         ],
         timeout: PROBE_TIMEOUT,
         maxOutputBytes: PROBE_MAX_BYTES,
@@ -115,13 +118,12 @@ const make = Effect.gen(function* () {
               Effect.orElseSucceed(() => null),
               Effect.withSpan("ActionProcesses.table"),
             ),
-    tasks: (pids) =>
-      platform === "win32" || pids?.length === 0
-        ? Effect.succeed(new Map())
-        : (platform === "linux" ? proc(pids) : lsof(pids)).pipe(
-            Effect.orElseSucceed((): ReadonlyMap<number, string> => new Map()),
-            Effect.withSpan("ActionProcesses.tasks"),
-          ),
+    tasks: Effect.fn("ActionProcesses.tasks")(function* (pids) {
+      if (platform === "win32" || pids?.length === 0) return new Map<number, string>();
+      const read: Effect.Effect<ReadonlyMap<number, string>, unknown> =
+        platform === "linux" ? proc(pids) : lsof(pids);
+      return yield* read.pipe(Effect.orElseSucceed(() => new Map<number, string>()));
+    }),
   });
 });
 

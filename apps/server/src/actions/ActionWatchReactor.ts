@@ -84,6 +84,8 @@ interface AgentCommand {
   announced: boolean;
   /** The thread already shows the GitHub run it waits for. */
   showsRun: boolean;
+  /** It ran long enough to have a row, which then stays until its end. */
+  long: boolean;
   end: CommandEnd | null;
   endedAt: number | null;
 }
@@ -243,6 +245,7 @@ const make = Effect.gen(function* () {
         unlisted: 0,
         announced: false,
         showsRun: false,
+        long: restored,
         end: null,
         endedAt: null,
       };
@@ -273,7 +276,8 @@ const make = Effect.gen(function* () {
     output: NonNullable<AgentCommand["output"]>,
     now: number,
   ) {
-    command.lookAt = now + LOOK_INTERVAL_MS;
+    const shownAt = command.startedAt + SHOWN_AFTER_MS;
+    command.lookAt = now < shownAt ? Math.min(shownAt, now + LOOK_INTERVAL_MS) : now + LOOK_INTERVAL_MS;
     const read = yield* readOutput(output.file, output.offset);
     if (read !== null && read.text !== "") {
       const text = output.kept + read.text;
@@ -301,7 +305,7 @@ const make = Effect.gen(function* () {
         : end.code === null
           ? { kind: "stopped" }
           : { kind: "exited", code: end.code };
-    command.endedAt = command.newsAt;
+    command.endedAt = end === null && !command.restored ? now : command.newsAt;
   });
 
   /** Drops a parent T3 Code does not know, one of another thread, or one below its own child. */
@@ -512,8 +516,10 @@ const make = Effect.gen(function* () {
     return command.showsRun;
   });
 
-  const isLong = (command: AgentCommand, now: number) =>
-    (command.endedAt ?? now) - command.startedAt >= SHOWN_AFTER_MS;
+  const isLong = (command: AgentCommand, now: number) => {
+    command.long ||= (command.endedAt ?? now) - command.startedAt >= SHOWN_AFTER_MS;
+    return command.long;
+  };
 
   /** Its row stays hidden, and an event tells its end. */
   const isWaitingForRun = (command: AgentCommand) => command.showsRun && command.output === null;
@@ -529,7 +535,8 @@ const make = Effect.gen(function* () {
       command.end = { kind: "lost" };
       command.endedAt = command.newsAt;
     } else if (isOrchestrationV2WorkActive(item.status)) {
-      nameRuns(command, (yield* commandOutput.withLiveOutput(item)).output ?? "");
+      const live = yield* commandOutput.withLiveOutput(item);
+      if (live.type === "command_execution") nameRuns(command, live.output ?? "");
     } else {
       onCommand(item);
     }
@@ -606,7 +613,7 @@ const make = Effect.gen(function* () {
 
   /** Forgets what can no longer change once it is saved. */
   const forget = (waiting: ReadonlyMap<ThreadId, number>, now: number) => {
-    for (const command of [...commands.values()]) {
+    for (const command of commands.values()) {
       if (command.end === null) continue;
       const listThreadId = listThreads.get(command.threadId);
       if (listThreadId !== undefined && waiting.has(listThreadId)) continue;
@@ -614,7 +621,7 @@ const make = Effect.gen(function* () {
       over.add(command.itemId);
       dropOldest(over);
     }
-    for (const action of [...actions.values()]) {
+    for (const action of actions.values()) {
       if (action.closed || waiting.has(action.threadId) || !isFinal(action, now)) continue;
       action.closed = true;
       action.command = null;
@@ -632,10 +639,9 @@ const make = Effect.gen(function* () {
   const nextLook = (waiting: ReadonlyMap<ThreadId, number>, now: number): number => {
     const due = [...waiting.values()];
     for (const command of commands.values()) {
-      if (isWaitingForRun(command)) continue;
+      if (command.end !== null || isWaitingForRun(command)) continue;
       const shownAt = command.startedAt + SHOWN_AFTER_MS;
       due.push(command.output === null ? Math.max(command.lookAt, shownAt) : command.lookAt);
-      if (now < shownAt) due.push(shownAt);
     }
     for (const action of actions.values()) {
       if (action.closed) continue;
