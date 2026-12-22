@@ -5048,10 +5048,13 @@ function claudeCommandOutputText(output: ClaudeNativeToolOutput): string {
       // Claude trims each stream's trailing newline, so stderr may need one to start its line.
       const text =
         out.length > 0 && err.length > 0 && !out.endsWith("\n") ? `${out}\n${err}` : out + err;
-      if (text.length > 0) return text;
-      return output.type === "structured_tool_use_result" && output.fallbackValue !== undefined
-        ? claudeSubagentResultText({ type: "content_block", value: output.fallbackValue })
-        : "";
+      const fallback =
+        output.type === "structured_tool_use_result" ? output.fallbackValue : undefined;
+      // For a command moved to the background, only the fallback names its output file.
+      const complete = text.length > 0 && Reflect.get(value, "backgroundTaskId") === undefined;
+      return complete || fallback === undefined
+        ? text
+        : claudeSubagentResultText({ type: "content_block", value: fallback });
     }
   }
   return claudeNativeToolOutputText(output);
