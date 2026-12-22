@@ -1,17 +1,24 @@
 import { graphemePrefixByCodePoints } from "@t3tools/shared/graphemes";
 
-import type {
-  McpServerConfig,
-  McpServerProjectOverride,
-  McpServerVariable,
+import {
+  type McpServerConfig,
+  McpServerName,
+  type McpServerProjectOverride,
+  type McpServerVariable,
+  RESERVED_MCP_SERVER_NAMES,
 } from "@t3tools/contracts/agentTools";
 import type { ProjectId, SecretRef } from "@t3tools/contracts/baseSchemas";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import type { ServerSettings } from "@t3tools/contracts/settings";
-import { mcpServerStartsEagerly } from "@t3tools/shared/agentTools";
+import {
+  isAgentMcpServerOff,
+  isT3McpServer,
+  mcpServerStartsEagerly,
+} from "@t3tools/shared/agentTools";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Environment from "../../../environment/ServerEnvironment.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
@@ -105,6 +112,16 @@ function mcpServersView(settings: ServerSettings, projectId: ProjectId | undefin
   };
 }
 
+const environmentMcpServersView = (settings: ServerSettings) => {
+  const agentServersOff = settings.disabledAgentMcpServers.filter((name) =>
+    isAgentMcpServerOff(settings, name),
+  );
+  return {
+    ...mcpServersView(settings, undefined),
+    ...(agentServersOff.length === 0 ? {} : { agentServersOff }),
+  };
+};
+
 type McpValue =
   | string
   | { readonly secretRef: SecretRef; readonly prefix?: string }
@@ -119,6 +136,7 @@ interface McpServerInput {
   readonly headers?: { readonly [name: string]: McpValue };
   readonly oauth?: { readonly clientId: string; readonly clientSecret?: McpValue };
 }
+const isMcpServerName = Schema.is(McpServerName);
 const invalid = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
 
@@ -342,7 +360,8 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
     Effect.gen(function* () {
       const { settings } = yield* access;
       const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
-      if (projectId !== undefined) yield* requireProject(projectId);
+      if (projectId === undefined) return environmentMcpServersView(current);
+      yield* requireProject(projectId);
       return mcpServersView(current, projectId);
     }),
   ),
@@ -359,6 +378,23 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
           isManagedSettingPath(settings.managedPolicy, "eagerMcpServers")
         )
           return yield* invalid("A policy sets which servers start with every session.");
+        if (
+          projectId === undefined &&
+          typeof server?.enabled === "boolean" &&
+          Object.keys(server).length === 1 &&
+          !RESERVED_MCP_SERVER_NAMES.has(name) &&
+          !isT3McpServer(current, name)
+        ) {
+          const saved = yield* settings
+            .updateSettings({ setAgentMcpServerOff: { name, off: !server.enabled } })
+            .pipe(Effect.mapError(unavailable));
+          return environmentMcpServersView(saved);
+        }
+        if (!isMcpServerName(name)) {
+          return yield* invalid(
+            "`name` starts with a lowercase letter, then lowercase letters, digits, `_` or `-`, and is not one T3 Code reserves.",
+          );
+        }
         if (projectId !== undefined) {
           yield* requireProject(projectId);
           const entry =
@@ -388,7 +424,7 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
                 : unavailable(),
             ),
           );
-        return mcpServersView(saved, undefined);
+        return environmentMcpServersView(saved);
       });
       return yield* scope.thread === undefined
         ? update

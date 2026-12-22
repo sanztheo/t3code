@@ -17,6 +17,11 @@ into T3 Code's list, so every agent gets it. `${NAME}` references come along; ke
 written into the agent's config don't, so the form asks for them again. T3 Code never changes those
 files. A server that signs in with OAuth needs signing in again in T3 Code.
 
+The list also names your claude.ai account's connectors, which Claude loads in every session. **Turn
+off** keeps a server or connector out of the Claude and Codex sessions T3 Code starts, without
+touching the agent's config or your account. A running Claude conversation follows on its next
+message, a Codex one when its session next starts. You can also ask an agent to turn one off or on.
+
 If the file isn't valid JSON or holds a value T3 Code can't read, T3 Code runs on default settings
 until the file is fixed. The server log says what it couldn't read.
 
