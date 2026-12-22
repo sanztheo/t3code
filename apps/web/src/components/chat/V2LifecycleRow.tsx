@@ -98,8 +98,9 @@ function StillWatchedCiRuns({
   const count = useQuietThreadShellSelector(
     threadRef,
     (shell) =>
-      shell?.ciRuns?.filter((run) => run.watching && Date.parse(run.addedAt) <= stoppedAt).length ??
-      0,
+      shell?.ciRuns?.filter(
+        (run) => run.watching && !run.quiet && Date.parse(run.addedAt) <= stoppedAt,
+      ).length ?? 0,
   );
   return count === 0 ? null : (
     <span className="opacity-70">
