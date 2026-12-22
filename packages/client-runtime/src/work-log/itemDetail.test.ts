@@ -8,6 +8,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { REMOVED_OUTPUT_NOTE } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -228,6 +229,16 @@ describe("fileReadExcerpt", () => {
       startLine: null,
       lines: ["1\tred", "2\tblue"],
     });
+  });
+
+  it("does not show the note left by storage cleanup as the file", () => {
+    const text = REMOVED_OUTPUT_NOTE + ": the call finished more than 14 days ago.";
+    const item = {
+      ...toolItem({ content: [{ type: "text", text }] }),
+      toolName: "Read",
+      input: { file_path: path },
+    };
+    expect(fileReadExcerpt(item)).toBeNull();
   });
 
   it("keeps an EOF marker that belongs to an unnumbered file read", () => {
