@@ -33,6 +33,7 @@ import {
   ThreadContextBreakdownError,
   ThreadContextBreakdownInput,
 } from "./threadContext.ts";
+import { SolvaUsageError, SolvaUsageReadInput, SolvaUsageReport } from "./solvaUsage.ts";
 import { ThreadDecisions, ThreadDecisionsError, ThreadDecisionsInput } from "./threadDecisions.ts";
 import {
   PeerLink,
@@ -735,6 +736,7 @@ export const WS_METHODS = {
   serverSignalProcess: "server.signalProcess",
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
+  solvaUsageRead: "solvaUsage.read",
   serverGetConversationUsage: "server.getConversationUsage",
   serverRefreshUsageRates: "server.refreshUsageRates",
   serverGetWrappedHistory: "server.getWrappedHistory",
@@ -1398,6 +1400,12 @@ const WsServerGetUsageSummaryRpc = Rpc.make(WS_METHODS.serverGetUsageSummary, {
   payload: UsageSummaryInput,
   success: UsageSummary,
   error: Schema.Union([EnvironmentAuthorizationError, UsageReadError]),
+});
+
+const WsSolvaUsageReadRpc = Rpc.make(WS_METHODS.solvaUsageRead, {
+  payload: SolvaUsageReadInput,
+  success: SolvaUsageReport,
+  error: Schema.Union([SolvaUsageError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetConversationUsageRpc = Rpc.make(WS_METHODS.serverGetConversationUsage, {
@@ -2966,6 +2974,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerListTextGeneratorModelsRpc,
   WsServerPrepareTriageRpc,
   WsServerGetUsageSummaryRpc,
+  WsSolvaUsageReadRpc,
   WsServerGetConversationUsageRpc,
   WsServerRefreshUsageRatesRpc,
   WsServerGetWrappedHistoryRpc,
