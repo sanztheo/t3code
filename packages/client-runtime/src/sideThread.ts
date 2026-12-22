@@ -93,3 +93,21 @@ export function resolveMobileSideThreadPresentation(input: {
 }): "inspector" | "full-screen" {
   return input.inspectorAvailable ? "inspector" : "full-screen";
 }
+
+/** The side chat a new question about its parent goes to: the one the user wrote in last. */
+export function latestOpenSideChat<
+  T extends {
+    readonly archivedAt: string | null;
+    readonly latestUserMessageAt: string | null;
+    readonly createdAt: string;
+  },
+>(sideChats: ReadonlyArray<T>): T | null {
+  const usedAt = (thread: T) => thread.latestUserMessageAt ?? thread.createdAt;
+  return sideChats.reduce<T | null>(
+    (latest, thread) =>
+      thread.archivedAt !== null || (latest !== null && usedAt(latest) >= usedAt(thread))
+        ? latest
+        : thread,
+    null,
+  );
+}

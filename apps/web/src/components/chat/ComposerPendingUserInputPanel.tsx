@@ -1,7 +1,8 @@
 import type { RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { markdownFieldsDirection, markdownProseDirection, textDirection } from "~/textDirection";
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
+import { LightbulbIcon } from "lucide-react";
 import {
   memo,
   use,
@@ -19,6 +20,7 @@ import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { type PendingUserInput } from "../../session-logic";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import { derivePendingUserInputProgress } from "../../pendingUserInput";
+import { Button } from "../ui/button";
 import { CheckboxMark } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Kbd } from "../ui/kbd";
@@ -29,6 +31,13 @@ import { isInSideChatPane } from "~/lib/sideChatPane";
 import { ComposerBanner } from "./ComposerBanner";
 import { ESCAPE_LAYER_SELECTOR } from "./composerFocusRedirect";
 import ChatMarkdown from "../ChatMarkdown";
+
+export interface ExplainQuestionRequest {
+  readonly requestId: RuntimeRequestId;
+  readonly question: PendingUserInput["questions"][number];
+  readonly index: number;
+  readonly total: number;
+}
 
 interface PendingUserInputPanelProps {
   embedded?: boolean;
@@ -43,8 +52,8 @@ interface PendingUserInputPanelProps {
   onToggleOption: (questionId: string, optionValue: string) => boolean;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
-  /** False where a card around the question has a header of its own. */
-  showHeader?: boolean;
+  /** Absent where a side chat cannot be asked. */
+  onExplain?: ((question: ExplainQuestionRequest) => void) | undefined;
 }
 
 export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserInputPanel({
@@ -59,7 +68,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   onToggleOption,
   onAdvance,
   onDismiss,
-  showHeader = true,
+  onExplain,
 }: PendingUserInputPanelProps) {
   if (pendingUserInputs.length === 0) return null;
   const activePrompt = pendingUserInputs[0];
@@ -79,7 +88,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       onToggleOption={onToggleOption}
       onAdvance={onAdvance}
       onDismiss={onDismiss}
-      showHeader={showHeader}
+      onExplain={onExplain}
     />
   );
 });
@@ -96,7 +105,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onToggleOption,
   onAdvance,
   onDismiss,
-  showHeader,
+  onExplain,
 }: {
   embedded: boolean;
   prompt: PendingUserInput;
@@ -109,7 +118,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onToggleOption: (questionId: string, optionValue: string) => boolean;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
-  showHeader: boolean;
+  /** Absent where a side chat cannot be asked. */
+  onExplain?: ((question: ExplainQuestionRequest) => void) | undefined;
 }) {
   const gt = useGT();
   // Message-mode requests remain answerable after their provider turn ends.
@@ -397,7 +407,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                         </span>
                         {option.description && option.description !== option.label ? (
                           <span
-                            className="text-secondary-label text-2xs"
+                            className="whitespace-pre-line text-secondary-label text-2xs"
                             dir={textDirection(option.description)}
                           >
                             {option.description}
@@ -442,6 +452,26 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             </ComposerBanner.Body>
           </ComposerBanner.Scroll>
         </ComposerBanner.ScrollGroup>
+        {/* Outside the scroll area, so a long question never hides it. */}
+        {onExplain ? (
+          <ComposerBanner.Body className="ps-6 pt-1 pb-1.5 sm:ps-5.5">
+            <Button
+              size="xs"
+              variant="secondary"
+              onClick={() =>
+                onExplain({
+                  requestId: prompt.requestId,
+                  question: activeQuestion,
+                  index: questionIndex,
+                  total: prompt.questions.length,
+                })
+              }
+            >
+              <LightbulbIcon />
+              <T>Explain</T>
+            </Button>
+          </ComposerBanner.Body>
+        ) : null}
       </CollapsiblePanel>
     </Collapsible>
   );
@@ -449,7 +479,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
 
 // Drawn with ui/radio-group's look instead of using its Radio: Radio only checks inside a
 // RadioGroup, whose arrow keys select options and would trip the single-select auto-advance.
-function OptionRadio({ checked }: { checked: boolean }) {
+export function OptionRadio({ checked }: { checked: boolean }) {
   return (
     <span
       aria-hidden
