@@ -13,7 +13,7 @@ export const ACTION_ID = /^[A-Za-z0-9]{1,64}$/u;
 /** Controls, and marks that reorder or hide the text around them. */
 const UNSAFE = /[\p{Cc}\u061C\u200E\u200F\u2028-\u202E\u2066-\u2069\uFEFF]+/gu;
 
-export interface AnnouncedStep {
+interface AnnouncedStep {
   readonly name: string;
   readonly startedAt: number;
   readonly endedAt: number | null;
