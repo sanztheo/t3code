@@ -228,6 +228,7 @@ export function useSideChat(input: {
     threadRef: ScopedThreadRef,
     sideChat: NonNullable<ReturnType<typeof readThreadShell>>,
     { titleSeed, draftAttachments: _draftAttachments, ...message }: SideChatMessage,
+    modelSelection: ModelSelection | undefined,
   ): Promise<boolean> => {
     useRightPanelStore.getState().openThread(threadRef, sideChat.id);
     const turn = await startThreadTurn({
@@ -235,13 +236,22 @@ export function useSideChat(input: {
       input: {
         threadId: sideChat.id,
         message: { messageId: newMessageId(), role: "user", ...message },
+        ...(modelSelection === undefined ? {} : { modelSelection }),
         titleSeed,
         runtimeMode: sideChat.runtimeMode,
         interactionMode: sideChat.interactionMode,
         dispatchMode: "queue",
       },
     });
-    if (turn._tag === "Success") return true;
+    if (turn._tag === "Success") {
+      // The composer keeps the model it opened with, and would send the next message on it.
+      if (modelSelection !== undefined) {
+        useComposerDraftStore
+          .getState()
+          .setModelSelection(scopeThreadRef(threadRef.environmentId, sideChat.id), modelSelection);
+      }
+      return true;
+    }
     reportFailure(turn, m(msg("Could not send the side chat message.")));
     return false;
   };
@@ -263,14 +273,28 @@ export function useSideChat(input: {
       void begin({ draft });
       return true;
     }),
-    /** Queues in the latest open side chat on its own settings, or starts one on `modelSelection`. */
-    ask: useStableCallback((message: SideChatMessage, modelSelection: ModelSelection | undefined) =>
-      once((threadRef) => {
-        const sideChat = latestOpenSideChat(readSideChats(threadRef));
-        return sideChat === null
-          ? start(threadRef, { message, modelSelection }, startPanelOpen())
-          : sendToExisting(threadRef, sideChat, message);
-      }),
+    /**
+     * Queues in the latest open side chat, or starts one. `chosen` is the model for either;
+     * without it a side chat already in use keeps its own, and any other starts on `whenNew`.
+     */
+    ask: useStableCallback(
+      (
+        message: SideChatMessage,
+        model: {
+          readonly chosen: ModelSelection | null;
+          readonly whenNew: ModelSelection | undefined;
+        },
+      ) =>
+        once((threadRef) => {
+          const sideChat = latestOpenSideChat(readSideChats(threadRef));
+          const modelSelection =
+            sideChat !== null && sideChatHasStarted(sideChat)
+              ? (model.chosen ?? undefined)
+              : (model.chosen ?? model.whenNew);
+          return sideChat === null
+            ? start(threadRef, { message, modelSelection }, startPanelOpen())
+            : sendToExisting(threadRef, sideChat, message, modelSelection);
+        }),
     ),
   };
 }
