@@ -22,21 +22,23 @@ export type ThreadProgressWait =
   | { readonly kind: "working" };
 
 export interface ThreadProgress {
-  /** Null when the thread has no task list. */
+  /** Null without a task list, and once every task on it is done. */
   readonly tasks: OrchestrationV2ThreadTaskProgress | null;
-  readonly waitsOn: ThreadProgressWait;
+  /** Null on an idle thread, whose open tasks wait for the next message. */
+  readonly waitsOn: ThreadProgressWait | null;
 }
 
 /**
- * A thread's progress while something in it can still move, else null. Open steps alone never
- * keep it: a list abandoned on an idle thread has nothing left to finish it. Commands and monitors
+ * A thread's open tasks and what moves it next, or null once neither is left. Commands and monitors
  * the agent did not say it awaits are often a dev server, so they count only beside a running step.
  */
 export function resolveThreadProgress(
   thread: ThreadListStatusInput &
-    Pick<EnvironmentThreadShell, "ciRuns" | "runningSubagentCount" | "taskProgress">,
+    Pick<EnvironmentThreadShell, "ciRuns" | "runningSubagentCount" | "taskProgress"> &
+    Partial<Pick<EnvironmentThreadShell, "settledOverride">>,
 ): ThreadProgress | null {
-  const tasks = thread.taskProgress ?? null;
+  const list = thread.taskProgress ?? null;
+  const tasks = list !== null && list.completed < list.total ? list : null;
   const progress = (waitsOn: ThreadProgressWait): ThreadProgress => ({ tasks, waitsOn });
   const status = resolveThreadListStatus(thread);
   switch (status) {
@@ -68,7 +70,8 @@ export function resolveThreadProgress(
       work: isPullRequestWatchTask(task) ? "pull_request" : task.kind,
     });
   }
-  return status === "preparing" || status === "working" || status === "waiting"
-    ? progress({ kind: "working" })
-    : null;
+  if (status === "preparing" || status === "working" || status === "waiting") {
+    return progress({ kind: "working" });
+  }
+  return tasks === null || thread.settledOverride === "settled" ? null : { tasks, waitsOn: null };
 }

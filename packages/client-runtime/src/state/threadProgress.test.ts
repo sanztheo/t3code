@@ -56,27 +56,33 @@ describe("resolveThreadProgress", () => {
     ]);
   });
 
-  it.each([
-    { name: "everything closed", thread: { taskProgress: list(48, 0, 48) } },
-    { name: "a list abandoned mid-step", thread: { taskProgress: list(3, 1, 9) } },
-    {
-      name: "a dev server left running with no step under way",
-      thread: { taskProgress: list(3, 0, 9), pendingBackgroundTasks: devServer },
-    },
-  ])("disappears on an idle thread with $name", ({ thread }) => {
-    expect(resolveThreadProgress({ ...idle, ...thread })).toBeNull();
+  it("keeps open tasks on an idle thread until it is settled", () => {
+    const thread = { ...idle, taskProgress: list(3, 0, 9) };
+    const open = { tasks: list(3, 0, 9), waitsOn: null };
+    expect(resolveThreadProgress(thread)).toEqual(open);
+    expect(resolveThreadProgress({ ...thread, pendingBackgroundTasks: devServer })).toEqual(open);
+    expect(resolveThreadProgress({ ...thread, settledOverride: "settled" })).toBeNull();
   });
 
-  it("stays after the turn while something can still move a step", () => {
+  it("drops a finished list, even while the thread still waits on something", () => {
+    const thread = { ...idle, taskProgress: list(9, 0, 9) };
+    expect(resolveThreadProgress(thread)).toBeNull();
+    expect(resolveThreadProgress({ ...thread, ciRuns })).toEqual({
+      tasks: null,
+      waitsOn: { kind: "ci", startedAt: ciRunStartedAt },
+    });
+  });
+
+  it("names what can still move a step after the turn", () => {
     const thread = { ...idle, taskProgress: list(3, 1, 9) };
     expect(resolveThreadProgress({ ...thread, pendingBackgroundTasks: devServer })).toEqual({
       tasks: list(3, 1, 9),
       waitsOn: { kind: "background", work: "command" },
     });
-    expect(resolveThreadProgress({ ...thread, runningSubagentCount: 1 })?.waitsOn.kind).toBe(
+    expect(resolveThreadProgress({ ...thread, runningSubagentCount: 1 })?.waitsOn?.kind).toBe(
       "agents",
     );
-    expect(resolveThreadProgress({ ...thread, ciRuns })?.waitsOn.kind).toBe("ci");
+    expect(resolveThreadProgress({ ...thread, ciRuns })?.waitsOn?.kind).toBe("ci");
   });
 
   it("disappears while the environment is unreachable", () => {
