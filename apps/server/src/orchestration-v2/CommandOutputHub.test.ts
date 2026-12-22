@@ -322,4 +322,22 @@ layer("CommandOutputHub", (it) => {
       assert.equal(yield* hub.withLiveOutput(settled), settled);
     }),
   );
+
+  it.effect("hands on the CI runs a command prints, even one cut between two chunks", () =>
+    Effect.gen(function* () {
+      const hub = yield* CommandOutputHub.CommandOutputHub;
+      const threadId = yield* seedThread;
+      const chunks = yield* Queue.unbounded<string>();
+      yield* hub.ciRunOutput.pipe(
+        Stream.runForEach(({ chunk }) => Queue.offer(chunks, chunk)),
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      const address = "https://github.com/acme/web/actions/runs/50";
+      for (const chunk of ["building\n", address, "01\n", "waiting\n"]) {
+        yield* hub.append({ threadId, itemId: ITEM_ID, chunk });
+      }
+      assert.deepEqual(yield* Queue.takeN(chunks, 2), [address, `${address}01\n`]);
+      assert.equal(yield* Queue.size(chunks), 0);
+    }),
+  );
 });

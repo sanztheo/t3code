@@ -83,6 +83,8 @@ describe("resolveThreadProgress", () => {
       "agents",
     );
     expect(resolveThreadProgress({ ...thread, ciRuns })?.waitsOn?.kind).toBe("ci");
+    const quiet = ciRuns.map((run) => ({ ...run, quiet: true as const }));
+    expect(resolveThreadProgress({ ...thread, ciRuns: quiet })?.waitsOn).toBeNull();
   });
 
   it("disappears while the environment is unreachable", () => {
