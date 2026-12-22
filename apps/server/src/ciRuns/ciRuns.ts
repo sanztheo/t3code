@@ -6,7 +6,7 @@ import type {
 import type { WorkflowRun } from "@t3tools/source-control-core/server/WorkflowRuns";
 
 /** Finished rows a thread keeps, and for how long. */
-const FINISHED_KEPT = 5;
+const FINISHED_KEPT = 10;
 const FINISHED_KEPT_MS = 24 * 60 * 60 * 1_000;
 
 export const ciRunKeyOf = (key: CiRunKey) =>
@@ -33,21 +33,35 @@ const pruneCiRuns = (runs: ReadonlyArray<ThreadCiRun>, nowMs: number) => {
   const endedAt = (run: ThreadCiRun) => Date.parse(run.completedAt ?? run.addedAt);
   const kept = new Set(
     runs
-      .filter((run) => !run.watching && nowMs - endedAt(run) < FINISHED_KEPT_MS)
+      .filter(
+        (run) =>
+          !run.watching &&
+          // Every job was skipped, as on a draft pull request, so there is nothing to show.
+          run.conclusion !== "skipped" &&
+          nowMs - endedAt(run) < FINISHED_KEPT_MS,
+      )
       .toSorted((left, right) => endedAt(right) - endedAt(left))
       .slice(0, FINISHED_KEPT),
   );
   return runs.filter((run) => run.watching || kept.has(run));
 };
 
-/** Starts watches; a run already watched keeps its own, and a finished one is watched afresh. */
+/**
+ * Starts watches; a finished run is watched afresh. One already watched keeps its own watch, unless
+ * a subagent started it and the thread's agent now waits for it too.
+ */
 export const watchCiRuns = (
   current: ReadonlyArray<ThreadCiRun>,
   added: ReadonlyArray<ThreadCiRun>,
   nowMs: number,
 ) => {
-  const watched = new Set(current.filter((run) => run.watching).map(ciRunKeyOf));
-  const fresh = added.filter((run) => !watched.has(ciRunKeyOf(run)));
+  const watched = new Map(
+    current.filter((run) => run.watching).map((run) => [ciRunKeyOf(run), run] as const),
+  );
+  const fresh = added.filter((run) => {
+    const before = watched.get(ciRunKeyOf(run));
+    return before === undefined || (before.quiet === true && run.quiet !== true);
+  });
   if (fresh.length === 0) return current;
   const replaced = new Set(fresh.map(ciRunKeyOf));
   return pruneCiRuns([...current.filter((run) => !replaced.has(ciRunKeyOf(run))), ...fresh], nowMs);
@@ -92,6 +106,15 @@ export const threadCiRunOf = (run: WorkflowRun, addedAt: string): ThreadCiRun =>
   watching: true,
 });
 
+/** The row of a run that ended before T3 saw it. */
+export const endedCiRunOf = (run: WorkflowRun, addedAt: string): ThreadCiRun => ({
+  ...threadCiRunOf(run, addedAt),
+  status: run.status,
+  conclusion: run.conclusion,
+  completedAt: run.completedAt,
+  watching: false,
+});
+
 export const failedJobOf = (jobs: ReadonlyArray<CiRunJob>) =>
   jobs.find((job) => job.status === "completed" && job.conclusion === "failed");
 
@@ -131,7 +154,7 @@ export function ciRunProgress(input: {
     watching: !ended || waits,
     ...(failureTold || (failed && !waits) ? { failureTold: true } : {}),
   };
-  if (!news || input.agent !== undefined) return { row: next, report: null };
+  if (!news || input.agent !== undefined || row.quiet) return { row: next, report: null };
   const timed = failed && input.failedJob !== undefined ? input.failedJob : run;
   const durationMs =
     timed.startedAt === null || timed.completedAt === null
