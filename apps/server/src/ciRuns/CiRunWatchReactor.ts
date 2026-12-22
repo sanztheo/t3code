@@ -691,7 +691,13 @@ const make = Effect.gen(function* () {
           switch (event.type) {
             case "turn-item.updated": {
               const item = event.payload;
-              if (item.type !== "command_execution" || !moved(item)) return Effect.void;
+              if (item.type !== "command_execution") return Effect.void;
+              if (!moved(item)) {
+                // Providers without live output update the row while the command runs.
+                return isOrchestrationV2WorkActive(item.status) && item.input !== ""
+                  ? onOutput(event.threadId, item, item.output ?? "", false)
+                  : Effect.void;
+              }
               const launch = item.status === "completed" ? backgroundLaunch(item.output) : null;
               return onCommand(event.threadId, item, launch !== null).pipe(
                 Effect.andThen(
