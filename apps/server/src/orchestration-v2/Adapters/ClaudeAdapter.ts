@@ -243,6 +243,7 @@ import {
   compileClaudeModelSelection,
   type CompiledClaudeModelSelection,
 } from "../../claudeModelOptions.ts";
+import { actionEnvironment } from "../../actions/actionProgram.ts";
 import * as ServerConfig from "../../config.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
@@ -2009,6 +2010,7 @@ export const makeClaudeQueryRunner = (
             : {}),
           [PortScanner.AGENT_THREAD_ENV]: input.threadId,
           CLAUDE_CODE_STARTUP_FAILURE_RESULTS: "1",
+          ...(state && actionEnvironment(state.stateDir, path, platform)),
           // Claude keys task lists by session, so /clear would start an empty one.
           CLAUDE_CODE_TASK_LIST_ID: claudeTaskListId(
             sdkOptions.env ?? hostEnvironment,
@@ -14709,6 +14711,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 const itemId = idAllocator.derive.turnItemFromProviderItem({
                   driver: CLAUDE_PROVIDER,
                   nativeItemId: tailedCall.nativeItemId,
+                });
+                yield* emitProviderEvent({
+                  type: "command_output.delta",
+                  driver: CLAUDE_PROVIDER,
+                  threadId: tailedCall.threadId,
+                  itemId,
+                  chunk: "",
+                  taskId: message.task_id,
                 });
                 const stop = yield* Deferred.make<void>();
                 const fiber = yield* tailClaudeTaskOutput({
