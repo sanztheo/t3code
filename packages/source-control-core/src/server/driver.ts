@@ -24,6 +24,7 @@ import type { PullRequestProviderApi } from "./PullRequestProvider.ts";
 import type * as SourceControlHost from "./SourceControlHost.ts";
 import type * as SourceControlProvider from "./SourceControlProvider.ts";
 import type * as SourceControlRateLimit from "./SourceControlRateLimit.ts";
+import type { WorkflowRunsApi } from "./WorkflowRuns.ts";
 
 export interface SourceControlMediaRequest {
   /** A `fetchUrl` this host's definition returned from `mediaUrl`. */
@@ -60,6 +61,8 @@ export interface SourceControlDriverInstance {
   readonly pullRequests: PullRequestProviderApi | null;
   /** Absent for a host whose issues this build cannot read. */
   readonly issues?: IssueTrackerApi;
+  /** Absent for a host whose CI runs this build cannot read. */
+  readonly workflowRuns?: WorkflowRunsApi;
   /**
    * Fetches media the definition's `mediaUrl` claimed, with the credential the host serves it
    * to. Null when the server cannot fetch it, such as without a credential for its host or on a

@@ -1943,6 +1943,9 @@ export const t3Default = (
       return { ...pr(), watching: true, wasWatching: false };
     case "unwatch_pull_request":
       return { ...pr(), watching: false, wasWatching: true };
+    case "watch_ci_run":
+    case "unwatch_ci_run":
+      return { watching: name === "watch_ci_run" };
     case "list_thread_pull_requests": {
       const states = Array.isArray(input.states) ? input.states : undefined;
       const layers =
