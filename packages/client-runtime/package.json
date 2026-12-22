@@ -262,6 +262,7 @@
     "./word-diff-coverage": "./src/wordDiffCoverage.ts",
     "./mcp-apps": "./src/mcpApps/host.ts",
     "./state/mcp-apps": "./src/state/mcpApps.ts",
+    "./state/ci-runs": "./src/state/ciRuns.ts",
     "./state/thread-context": "./src/state/threadContext.ts",
     "./state/thread-decisions": "./src/state/threadDecisions.ts",
     "./source-control-clients": "./src/sourceControlClients.ts",

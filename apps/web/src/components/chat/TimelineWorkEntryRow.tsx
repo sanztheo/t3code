@@ -72,6 +72,7 @@ import { textDirection } from "~/textDirection";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
+import { CiRunNotificationRow } from "./CiRunNotificationRow";
 import { ThreadNameLink } from "./ThreadNameLink";
 import { SubagentNotificationLink } from "./V2LifecycleRow";
 import {
@@ -355,10 +356,19 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
   const item = props.workEntry.projectedItem?.item;
   const childThreadId =
     item?.type === "notification" ? notificationChildThreadId(item.source) : undefined;
+  const ctx = use(TimelineRowCtx);
+  if (item?.type === "notification" && item.source.kind === "monitor" && item.source.ciRuns) {
+    return (
+      <CiRunNotificationRow
+        reports={item.source.ciRuns}
+        createdAt={props.workEntry.createdAt}
+        timestampFormat={ctx.timestampFormat}
+      />
+    );
+  }
   if (item?.type !== "notification" || childThreadId === undefined) {
     return <WorkEntryLogRow {...props} />;
   }
-  const ctx = use(TimelineRowCtx);
   return (
     <SubagentNotificationLink
       parentRef={scopeThreadRef(ctx.activeThreadEnvironmentId, item.threadId)}

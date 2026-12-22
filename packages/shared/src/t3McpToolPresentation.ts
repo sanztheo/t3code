@@ -71,6 +71,8 @@ export type T3McpToolSummaryAction =
   | "list-prs"
   | "watch-pr"
   | "unwatch-pr"
+  | "watch-ci"
+  | "unwatch-ci"
   | "write-pr-guides"
   | "read-pr-guide"
   | "list-issues"
@@ -170,6 +172,12 @@ const T3_MCP_TOOL_DEFINITIONS = {
   unwatch_pull_request: tool(
     ["Stop watching", "Unwatching", "Stopped watching", "a pull request"],
     "unwatch-pr",
+    "pull-request",
+  ),
+  watch_ci_run: tool(["Watch", "Watching", "Watching", "a CI run"], "watch-ci", "pull-request"),
+  unwatch_ci_run: tool(
+    ["Stop watching", "Unwatching", "Stopped watching", "a CI run"],
+    "unwatch-ci",
     "pull-request",
   ),
   write_pull_request_guides: tool(
