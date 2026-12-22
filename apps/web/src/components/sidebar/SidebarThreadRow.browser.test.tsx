@@ -222,6 +222,108 @@ describe("sidebar thread group", () => {
   });
 });
 
+describe("sidebar thread progress", () => {
+  const machine = "MacBook Air de Sanz";
+  const taskProgress = { completed: 31, running: 2, total: 48 };
+  const tokenTotals = {
+    selfTokens: 553_000_000,
+    delegatedTokens: 0,
+    delegatedThreads: 0,
+    cachedTokens: 0,
+    byModel: {},
+  };
+
+  // The outline row nests under a thread group; the card also has a project line.
+  it.each(["outline", "card"] as const)(
+    "%s row shows progress in the machine name's place until everything closes",
+    async (variant) => {
+      using stack = new DisposableStack();
+      const style = document.createElement("style");
+      style.textContent = appCss;
+      document.head.append(style);
+      stack.defer(() => style.remove());
+      const container = document.createElement("div");
+      container.style.width = "360px";
+      const open = {
+        ...runningSubagent("orcha"),
+        tokenTotals,
+        taskProgress,
+        runningSubagentCount: 3,
+      };
+      // The steps stay open in the list the finished thread keeps.
+      const closed = { ...open, latestRun: null, runtime: null, runningSubagentCount: 0 };
+      const row = (thread: typeof open | typeof closed) => (
+        <ul>
+          <SortableThreadRow {...rowProps({ variant, thread, environmentLabel: machine })} />
+        </ul>
+      );
+      vi.mocked(useEnvironmentScope).mockReturnValue(true);
+      vi.mocked(readEnvironmentScope).mockReturnValue(true);
+      await using screen = await render(row(closed), { container });
+      const rowBox = () =>
+        screen.container.querySelector("[data-sidebar-row]")!.getBoundingClientRect();
+      const nameBox = screen.getByText(machine).element().getBoundingClientRect();
+      const closedHeight = rowBox().height;
+      expect(screen.container.querySelector("[data-sidebar-progress]")).toBeNull();
+
+      await screen.rerender(row(open));
+      const progress = screen.container.querySelector("[data-sidebar-progress]")!;
+      const bar = screen.container.querySelector("[data-sidebar-progress-bar]")!;
+      expect(screen.getByText(machine).query()).toBeNull();
+      expect(screen.getByRole("img", { name: machine }).element()).toBeVisible();
+      expect(screen.getByText("31/48").element()).toBeVisible();
+      expect(screen.getByText("3 agents", { exact: true }).element()).toBeVisible();
+      const progressBox = progress.getBoundingClientRect();
+      expect(progressBox.left).toBeCloseTo(nameBox.left, 0);
+      expect(progressBox.top).toBeCloseTo(nameBox.top, 0);
+      expect(bar.getBoundingClientRect().top).toBeCloseTo(progressBox.top, 0);
+      expect(rowBox().height).toBe(closedHeight);
+
+      // The narrowest sidebar: the bar goes first, then the word truncates, and the items on the
+      // right keep their place.
+      container.style.width = "192px";
+      const metaLine = progress.parentElement!.parentElement!;
+      const lineEnd = () =>
+        metaLine.lastElementChild!.lastElementChild ?? metaLine.lastElementChild!;
+      const expectRoomForLineEnd = () => {
+        const end = lineEnd().getBoundingClientRect();
+        expect(end.width).toBeGreaterThan(0);
+        expect(end.left).toBeGreaterThanOrEqual(progress.getBoundingClientRect().right);
+        expect(end.right).toBeLessThanOrEqual(rowBox().right);
+        expect(rowBox().height).toBe(closedHeight);
+      };
+      expect(bar.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        progress.getBoundingClientRect().bottom,
+      );
+      expectRoomForLineEnd();
+      await screen.rerender(row({ ...open, hasPendingUserInput: true }));
+      const word = screen.getByText("waiting for you").element();
+      expect(word.scrollWidth).toBeGreaterThan(word.clientWidth);
+      expect(screen.getByText("31/48").element()).toBeVisible();
+      expectRoomForLineEnd();
+
+      await screen.rerender(row(closed));
+      expect(screen.getByText(machine).element()).toBeVisible();
+      expect(screen.container.querySelector("[data-sidebar-progress]")).toBeNull();
+    },
+  );
+
+  it("leads the line under the title when the layout hides the machine", async () => {
+    await using screen = await renderRow({
+      thread: { ...runningSubagent("orcha"), taskProgress },
+      environmentLabel: machine,
+      layout: resolveSidebarRowLayout({
+        top: ["projectIcon", "projectName", "spacer", "time"],
+        middle: ["title"],
+        bottom: ["spacer", "agents"],
+        hidden: ["environment:wide"],
+      }),
+    });
+    expect(screen.getByText("31/48").element()).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: machine }).query()).toBeNull();
+  });
+});
+
 describe("sidebar child row", () => {
   it("child row shows title, status, model and provider but no project", async () => {
     using _timers = fakeTimers();
@@ -293,6 +395,9 @@ describe("sidebar child row", () => {
       container.style.width = "256px";
       const thread = {
         ...runningSubagent("Agent voix : urgence transmise"),
+        // A finished thread: one at work shows its progress in place of the environment.
+        latestRun: null,
+        runtime: null,
         modelSelection: { instanceId, model: "accounts/fireworks/models/qwen3-coder-480b-a35b" },
       };
       await using screen = await renderRow(

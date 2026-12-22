@@ -101,6 +101,7 @@ import {
   TOKEN_TOTALS_TABLE,
   turnSpend,
 } from "./ThreadTokenTotals.ts";
+import { decodeTaskProgress, taskProgressOf, taskProgressSql } from "./ThreadTaskProgress.ts";
 import { unsentManualContinuationSource } from "@t3tools/shared/orchestrationV2ManualContinuation";
 import { truncatedCommandNotificationPrefix } from "@t3tools/shared/toolActivity";
 import {
@@ -2064,6 +2065,7 @@ type ShellThreadRow = {
   readonly latest_user_message_at: string | null;
   readonly latest_user_authored_message_at: string | null;
   readonly has_actionable_proposed_plan: number;
+  readonly task_progress_json: string | null;
   readonly token_self: number | null;
   readonly token_delegated: number | null;
   readonly token_delegated_threads: number | null;
@@ -2872,6 +2874,7 @@ export function threadShellFromProjection(
     runs,
     workflowAgents: deriveWorkflowAgentCounts(projection.subagents),
   });
+  const taskProgress = taskProgressOf(projection);
   return {
     createdBy: projection.thread.createdBy,
     creationSource: projection.thread.creationSource,
@@ -3002,6 +3005,7 @@ export function threadShellFromProjection(
     titleRegeneration: projection.thread.titleRegeneration ?? null,
     lastTitleRegeneration: projection.thread.lastTitleRegeneration ?? null,
     limitRecovery: projection.thread.limitRecovery ?? null,
+    ...(taskProgress === null ? {} : { taskProgress }),
     deletedAt: projection.thread.deletedAt,
   };
 }
@@ -3161,6 +3165,7 @@ type ShellThreadState = {
   readonly latestUserAuthoredMessageAt: DateTime.Utc | null;
   readonly hasActionableProposedPlan: boolean;
   readonly tokenTotals: OrchestrationV2ThreadShell["tokenTotals"] | null;
+  readonly taskProgress: OrchestrationV2ThreadShell["taskProgress"] | null;
   readonly pendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
   readonly runningSubagentCount: number;
   readonly providerInstanceHistory: OrchestrationV2ThreadShell["providerInstanceHistory"];
@@ -3296,6 +3301,7 @@ function shellFromState(input: {
     lastTitleRegeneration: input.state.thread.lastTitleRegeneration ?? null,
     limitRecovery: input.state.thread.limitRecovery ?? null,
     ...(input.state.tokenTotals == null ? {} : { tokenTotals: input.state.tokenTotals }),
+    ...(input.state.taskProgress == null ? {} : { taskProgress: input.state.taskProgress }),
     deletedAt: input.state.thread.deletedAt,
   };
 }
@@ -14406,6 +14412,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   AND plan.kind = 'proposed_plan'
                   AND plan.status = 'active'
               ) AS has_actionable_proposed_plan,
+              ${awarenessOnly ? sql`NULL` : taskProgressSql(sql)} AS task_progress_json,
               tokens.self_tokens AS token_self,
               tokens.delegated_tokens AS token_delegated,
               tokens.delegated_threads AS token_delegated_threads,
@@ -15336,6 +15343,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               : DateTime.makeUnsafe(row.latest_user_message_at),
           latestUserAuthoredMessageAt,
           hasActionableProposedPlan: row.has_actionable_proposed_plan === 1,
+          taskProgress:
+            row.task_progress_json === null
+              ? null
+              : yield* decodeTaskProgress(row.task_progress_json).pipe(Effect.orDie),
           tokenTotals:
             row.token_self === null || row.token_models_json === null
               ? null
