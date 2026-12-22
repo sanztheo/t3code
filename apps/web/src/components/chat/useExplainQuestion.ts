@@ -29,13 +29,12 @@ export function useExplainQuestion(input: {
     const count = question.options.length;
     const current = input.readModelSelection();
     const entry = input.entries.find((candidate) => candidate.instanceId === current?.instanceId);
-    const modelSelection =
-      input.settings.questionExplainModelSelection ??
-      (current &&
-        explainModelSelection(
-          current,
-          entry && getProviderModelCapabilities(entry.models, current.model, entry.driverKind),
-        ));
+    const whenNew =
+      current &&
+      explainModelSelection(
+        current,
+        entry && getProviderModelCapabilities(entry.models, current.model, entry.driverKind),
+      );
     void input.sideChat.ask(
       {
         ...buildExplainQuestionMessage({
@@ -53,7 +52,7 @@ export function useExplainQuestion(input: {
         draftAttachments: [],
         titleSeed: question.header,
       },
-      modelSelection,
+      { chosen: input.settings.questionExplainModelSelection, whenNew },
     );
   });
   return input.sideChat.available &&
