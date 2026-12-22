@@ -275,6 +275,7 @@ import * as IdleCompactionService from "./orchestration-v2/IdleCompactionService
 import { OrchestratorV2 } from "./orchestration-v2/Orchestrator.ts";
 import * as BackgroundCompactionService from "./orchestration-v2/BackgroundCompactionService.ts";
 import * as ThreadPullRequestService from "./orchestration-v2/ThreadPullRequestService.ts";
+import * as ThreadActionService from "./actions/ThreadActionService.ts";
 import * as CiRunSource from "./ciRuns/CiRunSource.ts";
 import * as CiRunWatchReactor from "./ciRuns/CiRunWatchReactor.ts";
 import * as CiRunWatchService from "./ciRuns/CiRunWatchService.ts";
@@ -1111,7 +1112,9 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // Share the service so HTTP/WS clients single-flight reads and invalidate each other's cached patches.
   Layer.provide(layerPullRequestService),
-  Layer.provide(Layer.merge(layerThreadIssueService, CiRunWatchService.layerLive)),
+  Layer.provide(
+    Layer.mergeAll(layerThreadIssueService, CiRunWatchService.layerLive, ThreadActionService.layer),
+  ),
   Layer.provide(layerIssueService),
   // The same activity instance RunExecutionService reports to, by layer memoization.
   Layer.provide(

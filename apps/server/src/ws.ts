@@ -343,6 +343,7 @@ import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
+import * as ThreadActionService from "./actions/ThreadActionService.ts";
 import * as CiRunWatchService from "./ciRuns/CiRunWatchService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
@@ -3520,6 +3521,7 @@ const layerWsRpc = (
         const issues = yield* IssueService.IssueService;
         const threadIssues = yield* ThreadIssueService.ThreadIssueService;
         const ciRunWatches = yield* CiRunWatchService.CiRunWatchService;
+        const threadActions = yield* ThreadActionService.ThreadActionService;
         const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
         const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
         const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
@@ -4305,6 +4307,7 @@ const layerWsRpc = (
           [WS_METHODS.threadContextBreakdown]: (input) => threadContextRequests.breakdown(input),
           [WS_METHODS.threadDecisionsList]: (input) => threadDecisions.list(input),
           [WS_METHODS.ciRunsJobs]: (input) => ciRunWatches.jobs(input),
+          [WS_METHODS.actionsSteps]: (input) => threadActions.steps(input),
           [WS_METHODS.providerMcpSignInStart]: (input) => mcpSignIn.start(input),
           [WS_METHODS.providerMcpSignInComplete]: (input) => mcpSignIn.complete(input),
           [WS_METHODS.mcpGatewayServers]: (input) => mcpSignIn.gatewayServers(input),
@@ -5361,6 +5364,7 @@ export const layer = Layer.unwrap(
     const issues = yield* IssueService.IssueService;
     const threadIssues = yield* ThreadIssueService.ThreadIssueService;
     const ciRunWatches = yield* CiRunWatchService.CiRunWatchService;
+    const threadActions = yield* ThreadActionService.ThreadActionService;
     const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
     const peerLinks = yield* PeerLinks.PeerLinks;
@@ -5404,6 +5408,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(IssueService.IssueService, issues)),
               Layer.provide(Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues)),
               Layer.provide(Layer.succeed(CiRunWatchService.CiRunWatchService, ciRunWatches)),
+              Layer.provide(Layer.succeed(ThreadActionService.ThreadActionService, threadActions)),
               Layer.provide(
                 Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
               ),
