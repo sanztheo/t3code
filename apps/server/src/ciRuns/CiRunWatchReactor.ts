@@ -603,9 +603,7 @@ const make = Effect.gen(function* () {
   });
 
   const readOutput = (file: string, offset: number) =>
-    readCommandOutput(file, offset).pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-    );
+    readCommandOutput(file, offset).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
 
   /** Claude answers at once for a background command, so its runs are read from its output file. */
   const followOutputFile = Effect.fn("CiRunWatchReactor.followOutputFile")(

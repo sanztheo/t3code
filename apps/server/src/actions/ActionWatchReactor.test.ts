@@ -241,11 +241,7 @@ const setup = Effect.fn("setup")(function* (name: string) {
     });
 
   /** Runs a command as Claude does: its shell prints to the file of its task. */
-  const run = (
-    taskId: string,
-    line: string,
-    environment: Readonly<Record<string, string>> = {},
-  ) =>
+  const run = (taskId: string, line: string, environment: Readonly<Record<string, string>> = {}) =>
     Effect.acquireRelease(
       Effect.sync(() => {
         const output = NodeFS.openSync(outputFile(taskId), "a");
@@ -380,8 +376,14 @@ it.layer(layerTest)("ActionWatchReactor", (it) => {
     Effect.gen(function* () {
       const kit = yield* setup("exec");
       yield* kit.startReactor;
-      yield* kit.script("first.sh", `action start First --pid $$ >/dev/null; wait_for_test; exec ./second.sh`);
-      yield* kit.script("second.sh", `A=$(action start Second --pid $$); wait_for_test; action end "$A" ok`);
+      yield* kit.script(
+        "first.sh",
+        `action start First --pid $$ >/dev/null; wait_for_test; exec ./second.sh`,
+      );
+      yield* kit.script(
+        "second.sh",
+        `A=$(action start Second --pid $$); wait_for_test; action end "$A" ok`,
+      );
       yield* kit.command("exec", "running", { nativeId: "call-1" });
       const tool = yield* kit.run("task4", "./first.sh", { CODEX_TOOL_CALL_ID: "call-1" });
       yield* kit.pollUntil((found) => found.length === 1);
@@ -422,7 +424,9 @@ it.layer(layerTest)("ActionWatchReactor", (it) => {
         });
       }
       yield* kit.listed("ended", "gone");
-      yield* kit.pollUntil((found) => found.length === 3 && found.some((row) => row.step === "Start"));
+      yield* kit.pollUntil(
+        (found) => found.length === 3 && found.some((row) => row.step === "Start"),
+      );
       yield* Scope.close(first, Exit.void);
 
       yield* tool.goOn;
