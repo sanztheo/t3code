@@ -12206,7 +12206,7 @@
   "7ac83c5d3de4625e": [["names"], " e mais ", ["count"]],
   "2b2b26d531b9208f": [["count"], " em paralelo"],
   "fcec2af28d2309e2": [["count"], " em execução"],
-  "82c284fcc8b3ffcb": [["count"], " terminadas"],
+  "82c284fcc8b3ffcb": ["Concluído: ", ["count"]],
   "006a72b98f6f70ac": "Mostrar as ações",
   "c8e0ed79e3371089": "Ocultar as ações",
   "d705a8ecb8581a52": "Pergunta a você",

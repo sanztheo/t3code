@@ -11991,7 +11991,7 @@
   "7ac83c5d3de4625e": [["names"], " och ", ["count"], " till"],
   "2b2b26d531b9208f": [["count"], " parallellt"],
   "fcec2af28d2309e2": [["count"], " körs"],
-  "82c284fcc8b3ffcb": [["count"], " avslutade"],
+  "82c284fcc8b3ffcb": ["Avslutat: ", ["count"]],
   "006a72b98f6f70ac": "Visa åtgärder",
   "c8e0ed79e3371089": "Dölj åtgärder",
   "d705a8ecb8581a52": "Frågar dig",
