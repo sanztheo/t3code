@@ -133,7 +133,9 @@ export const make = Effect.gen(function* () {
   const finished = new Map<string, TerminalOutputScreenState>();
   const subscribers = new Map<string, Set<Subscriber>>();
   const ciRunOutput = yield* PubSub.sliding<CommandOutputTarget & { readonly chunk: string }>(64);
-  const commandTasks = yield* PubSub.sliding<CommandOutputTarget & { readonly taskId: string }>(256);
+  const commandTasks = yield* PubSub.sliding<CommandOutputTarget & { readonly taskId: string }>(
+    256,
+  );
   const outputTimes = new Map<string, number>();
   /** Ends of output that may hold only the start of a CI run's number. */
   const cutCiRuns = new Map<string, string>();

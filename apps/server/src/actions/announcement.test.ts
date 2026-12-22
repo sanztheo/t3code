@@ -138,12 +138,35 @@ describe("the end of an action", () => {
     // The command's code answers for the tool above, which tells its own end.
     { says: "end ok", fate: { command: exited(1), parentId: "a0" }, state: "succeeded" },
     // Tools announce a warning, then exit with an error.
-    { says: "end warn Held", fate: { command: exited(1) }, state: "warned", exitCode: 1, note: "Held" },
-    { says: "end warn Held", fate: { command: exited(0) }, state: "warned", exitCode: 0, note: "Held" },
-    { says: "end fail Red", fate: { command: exited(0) }, state: "failed", exitCode: 0, note: "Red" },
+    {
+      says: "end warn Held",
+      fate: { command: exited(1) },
+      state: "warned",
+      exitCode: 1,
+      note: "Held",
+    },
+    {
+      says: "end warn Held",
+      fate: { command: exited(0) },
+      state: "warned",
+      exitCode: 0,
+      note: "Held",
+    },
+    {
+      says: "end fail Red",
+      fate: { command: exited(0) },
+      state: "failed",
+      exitCode: 0,
+      note: "Red",
+    },
     { says: "end maybe", fate: { command: exited(1) }, state: "failed", exitCode: 1 },
     { says: "step Merge", fate: { command: null }, state: "running" },
-    { says: "step Merge", fate: { died: true, command: exited(0) }, state: "finished", exitCode: 0 },
+    {
+      says: "step Merge",
+      fate: { died: true, command: exited(0) },
+      state: "finished",
+      exitCode: 0,
+    },
     { says: "step Merge", fate: { died: true, command: exited(2) }, state: "failed", exitCode: 2 },
     { says: "step Merge", fate: { died: true, command: stopped }, state: "stopped" },
     { says: "step Merge", fate: { died: true, command: lost }, state: "interrupted" },
@@ -159,7 +182,12 @@ describe("the end of an action", () => {
       exitCode: 1,
       note: "Merged",
     },
-    { says: "on-stop Merged", fate: { died: true, command: stopped }, state: "warned", note: "Merged" },
+    {
+      says: "on-stop Merged",
+      fate: { died: true, command: stopped },
+      state: "warned",
+      note: "Merged",
+    },
     { says: "on-stop Merged; on-stop", fate: { died: true }, state: "interrupted" },
     {
       says: "on-stop Merged; on-stop",
