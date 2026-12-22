@@ -79,16 +79,18 @@ export function SidebarThreadProgress(props: {
             {tasks.completed}/{tasks.total}
           </span>
         )}
-        <span
-          className={cn(
-            "min-w-0 truncate tabular-nums",
-            waitsOn.kind === "user"
-              ? "text-warning-foreground"
-              : waitsOn.kind !== "working" && "text-info-foreground",
-          )}
-        >
-          <WaitWord environmentId={props.environmentId} waitsOn={waitsOn} />
-        </span>
+        {waitsOn === null ? null : (
+          <span
+            className={cn(
+              "min-w-0 truncate tabular-nums",
+              waitsOn.kind === "user"
+                ? "text-warning-foreground"
+                : waitsOn.kind !== "working" && "text-info-foreground",
+            )}
+          >
+            <WaitWord environmentId={props.environmentId} waitsOn={waitsOn} />
+          </span>
+        )}
       </span>
       {tasks === null ? null : (
         <span

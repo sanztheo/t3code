@@ -1,12 +1,16 @@
+import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId, ThreadId, type CiRunJob, type ThreadCiRun } from "@t3tools/contracts";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
+import { ciRunEnvironment } from "~/state/ciRuns";
 
 import { render } from "../../../test/render";
 import { CiRunJobs, CiRunsSection } from "./ThreadDetailsCiRuns";
 
 const environmentId = EnvironmentId.make("environment");
+const threadId = ThreadId.make("thread");
 
 const finished: ThreadCiRun = {
   host: "github.com",
@@ -32,16 +36,29 @@ const running: ThreadCiRun = {
   watching: true,
 };
 
-it("lists the newest run first and ends only the watch whose cross is clicked", async () => {
-  const onRemove = vi.fn();
+it("lists the newest run first, and a row's own click only opens and closes it", async () => {
+  const onStopWatching = vi.fn();
+  const target = ({ host, repository, runId }: ThreadCiRun) => ({
+    environmentId,
+    input: { threadId, host, repository, runId },
+  });
+  const noJobs = AsyncResult.success({ jobs: [] });
+  const registry = AtomRegistry.make({
+    initialValues: [
+      Atom.initialValue(ciRunEnvironment.jobs(target(finished)), noJobs),
+      Atom.initialValue(ciRunEnvironment.liveJobs(target(running)), noJobs),
+    ],
+  });
   await using screen = await render(
-    <CiRunsSection
-      environmentId={environmentId}
-      threadId={ThreadId.make("thread")}
-      runs={[finished, running]}
-      compact={false}
-      onRemove={onRemove}
-    />,
+    <RegistryContext value={registry}>
+      <CiRunsSection
+        environmentId={environmentId}
+        threadId={threadId}
+        runs={[finished, running]}
+        compact={false}
+        onStopWatching={onStopWatching}
+      />
+    </RegistryContext>,
   );
   await expect
     .element(screen.getByRole("button", { name: "Hide CI runs" }))
@@ -50,8 +67,20 @@ it("lists the newest run first and ends only the watch whose cross is clicked", 
   expect(rows[0]?.textContent).toContain("Running: Deploy · server");
   expect(rows[1]?.textContent).toMatch(/Succeeded: Lint · web.*1m 5s/);
 
-  await screen.getByRole("button", { name: "Stop watching Deploy" }).click();
-  expect(onRemove).toHaveBeenCalledExactlyOnceWith(running);
+  const stop = screen.getByRole("button", { name: "Stop watching" });
+  const lint = screen.getByRole("button", { name: /Lint/ });
+  await lint.click();
+  await expect.element(screen.getByRole("link", { name: "Open on GitHub" })).toBeVisible();
+  expect(stop.query()).toBeNull();
+  // The pointer still rests on the row it opened.
+  await lint.click();
+  await expect.element(lint).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByRole("link", { name: "Open on GitHub" }).query()).toBeNull();
+  expect(onStopWatching).not.toHaveBeenCalled();
+
+  await screen.getByRole("button", { name: /Deploy/ }).click();
+  await stop.click();
+  expect(onStopWatching).toHaveBeenCalledExactlyOnceWith(running);
 });
 
 it("opens the failed job on its steps", async () => {
