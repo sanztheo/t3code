@@ -37,6 +37,7 @@ import {
   restartContinuationRun,
   restartStopRequested,
 } from "./RestartContinuation.ts";
+import { isCiRunWake } from "../ciRuns/ciRuns.ts";
 import { isBufferedProviderNotification, isUnreadSteer } from "./NotificationMailbox.ts";
 import { queuedRunsInDeliveryOrder } from "./QueuedRunOrder.ts";
 import {
@@ -466,6 +467,7 @@ export const make = Effect.gen(function* () {
       const preparingMessageIds = new Set(
         unstartedRuns.flatMap((run) => (run.status === "preparing" ? [run.userMessageId] : [])),
       );
+      const ciRunWakeIds = new Set(queuedMessages.filter(isCiRunWake).map((message) => message.id));
       const retryableMessageIds = new Set(
         queuedMessages
           .filter(
@@ -704,6 +706,7 @@ export const make = Effect.gen(function* () {
           continue;
         }
         if (run.queueHeld === true && retryableRuns.length === 0) continue;
+        if (run.queueHeld !== true && ciRunWakeIds.has(run.userMessageId)) continue;
         events.push({
           id: yield* allocateEventId(),
           type: "run.updated",
