@@ -240,3 +240,32 @@ it("shows the next question from the top after the previous one was scrolled", a
   const current = document.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
   expect(current.scrollTop).toBe(0);
 });
+
+it("offers Explain only where a side chat can answer, with the question on screen", async () => {
+  const onExplain = vi.fn();
+  const props = {
+    pendingUserInputs: [prompt],
+    cwd: undefined,
+    threadRef,
+    respondingRequestIds: [],
+    answers: {},
+    questionIndex: 0,
+    onToggleOption: () => true,
+    onAdvance: vi.fn(),
+    onDismiss: vi.fn(),
+  };
+  await using screen = await render(
+    <ComposerPendingUserInputPanel {...props} onExplain={onExplain} />,
+  );
+  const explain = screen.getByRole("button", { name: "Explain" });
+  await explain.click();
+  expect(onExplain).toHaveBeenCalledExactlyOnceWith({
+    requestId: prompt.requestId,
+    question: prompt.questions[0],
+    index: 0,
+    total: 1,
+  });
+
+  await screen.rerender(<ComposerPendingUserInputPanel {...props} />);
+  await expect.element(explain).not.toBeInTheDocument();
+});

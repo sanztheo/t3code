@@ -1,4 +1,4 @@
-import type * as DateTime from "effect/DateTime";
+import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import { msg } from "gt-react";
@@ -550,6 +550,10 @@ export function readThreadShell(ref: ScopedThreadRef): EnvironmentThreadShell | 
   return appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
 }
 
+export function readSideChats(ref: ScopedThreadRef): ReadonlyArray<EnvironmentThreadShell> {
+  return appAtomRegistry.get(environmentThreadShells.sideChatsAtom(ref));
+}
+
 export function waitForThreadShell(ref: ScopedThreadRef, timeoutMs = 5_000): Promise<boolean> {
   return waitForAtomValue({
     registry: appAtomRegistry,
@@ -622,6 +626,34 @@ export function useEnvironmentSupportsReviewFileGroups(environmentId: Environmen
       ? FALSE_BOOLEAN_ATOM
       : environmentSupportsReviewFileGroupsAtomFamily(environmentId),
   );
+}
+
+const environmentSupportsThreadDecisionsAtomFamily = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    (get) =>
+      get(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
+        .threadDecisions === true,
+  ).pipe(Atom.withLabel(`web-env-supports-thread-decisions:${environmentId}`)),
+);
+
+export function useEnvironmentSupportsThreadDecisions(environmentId: EnvironmentId): boolean {
+  return useAtomValue(environmentSupportsThreadDecisionsAtomFamily(environmentId));
+}
+
+function closedQuestionsRevision(thread: EnvironmentThreadStructure | null): string {
+  let closed = 0;
+  let latest = 0;
+  for (const request of thread?.projection.runtimeRequests ?? []) {
+    if (request.kind !== "user_input" || request.status === "pending") continue;
+    closed += 1;
+    if (request.resolvedAt) latest = Math.max(latest, DateTime.toEpochMillis(request.resolvedAt));
+  }
+  return `${closed}:${latest}`;
+}
+
+/** Changes when a question of the thread is answered, dismissed or expires. */
+export function useClosedQuestionsRevision(ref: ScopedThreadRef): string {
+  return useAtomValue(environmentThreadDetails.quietThreadAtom(ref), closedQuestionsRevision);
 }
 
 /** Whether the environment's Labs → Thread groups setting is on. */

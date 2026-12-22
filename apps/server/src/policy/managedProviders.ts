@@ -430,6 +430,12 @@ export function makeManagedProviders(
       )
         ? settings.speechPostProcessingModelSelection
         : null,
+      questionExplainModelSelection: allowedSelection(
+        settings,
+        settings.questionExplainModelSelection,
+      )
+        ? settings.questionExplainModelSelection
+        : null,
     };
     cache.set(settings, result);
     return result;

@@ -673,6 +673,20 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "question-explain",
+    title: msg("Explain button"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("beta explain question answer side chat opinion example")],
+  },
+  {
+    id: "question-explain-model",
+    title: msg("Explain model"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("beta explain question side chat account model effort fast mode")],
+  },
+  {
     id: "worktree-fast-checkout",
     title: msg("Fast worktree checkout"),
     to: "/settings/labs",
