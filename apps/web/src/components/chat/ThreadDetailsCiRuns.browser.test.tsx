@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { CiRunJob, ThreadCiRun } from "@t3tools/contracts/ciRun";
+import type { ThreadAction } from "@t3tools/contracts/threadAction";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -8,9 +9,11 @@ import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { ciRunEnvironment } from "~/state/ciRuns";
+import { threadActionEnvironment } from "~/state/threadActions";
 
 import { render } from "../../../test/render";
-import { CiRunJobs, CiRunsSection } from "./ThreadDetailsCiRuns";
+import { ActionsSection } from "./ThreadDetailsActions";
+import { CiRunJobs } from "./ThreadDetailsCiRuns";
 
 const environmentId = EnvironmentId.make("environment");
 const threadId = ThreadId.make("thread");
@@ -39,6 +42,23 @@ const running: ThreadCiRun = {
   watching: true,
 };
 
+const action: ThreadAction = {
+  id: "release",
+  parentId: null,
+  title: "Release",
+  announced: true,
+  state: "running",
+  announcedEnd: null,
+  exitCode: null,
+  note: null,
+  step: "Merge queue",
+  progress: null,
+  url: "https://ci.example.com/42",
+  startedAt: "2026-01-01T00:02:00.000Z",
+  endedAt: null,
+  updatedAt: "2026-01-01T00:02:00.000Z",
+};
+
 it("lists the newest run first, and a row's own click only opens and closes it", async () => {
   const onStopWatching = vi.fn();
   const target = ({ host, repository, runId }: ThreadCiRun) => ({
@@ -54,7 +74,8 @@ it("lists the newest run first, and a row's own click only opens and closes it",
   });
   await using screen = await render(
     <RegistryContext value={registry}>
-      <CiRunsSection
+      <ActionsSection
+        actions={[]}
         environmentId={environmentId}
         threadId={threadId}
         runs={[finished, running]}
@@ -64,9 +85,9 @@ it("lists the newest run first, and a row's own click only opens and closes it",
     </RegistryContext>,
   );
   await expect
-    .element(screen.getByRole("button", { name: "Hide CI runs" }))
+    .element(screen.getByRole("button", { name: "Hide actions" }))
     .toHaveTextContent("1 running");
-  const rows = [...document.querySelectorAll("[data-thread-details-ci-runs] > li")];
+  const rows = [...document.querySelectorAll("[data-thread-details-action-list] > li")];
   expect(rows[0]?.textContent).toContain("Running: Deploy · server");
   expect(rows[1]?.textContent).toMatch(/Succeeded: Lint · web.*1m 5s/);
 
@@ -88,7 +109,8 @@ it("lists the newest run first, and a row's own click only opens and closes it",
 
 it("shows five runs and scrolls to the others", async () => {
   await using screen = await render(
-    <CiRunsSection
+    <ActionsSection
+      actions={[]}
       environmentId={environmentId}
       threadId={ThreadId.make("many-runs")}
       runs={Array.from({ length: 10 }, (_, index) => ({ ...finished, runId: index + 1 }))}
@@ -137,4 +159,103 @@ it("opens the failed job on its steps", async () => {
   await expect.element(screen.getByText(/Compile/)).not.toBeInTheDocument();
   await screen.getByRole("button", { name: /build/ }).click();
   await expect.element(screen.getByText(/Compile/)).toBeVisible();
+});
+
+it("says how each action ended, and calls none a success that did not announce it", async () => {
+  const endedAt = "2026-01-01T00:03:00.000Z";
+  const ended = { ...action, endedAt, step: "Checks" };
+  const command = { ...ended, announced: false, step: null, url: null };
+  const actions: ReadonlyArray<ThreadAction> = [
+    { ...command, id: "1", title: null, state: "finished", exitCode: 0 },
+    { ...command, id: "2", title: "Backup", state: "failed", exitCode: 3 },
+    { ...ended, id: "3", title: "Deploy", state: "failed", announcedEnd: "ok", exitCode: 1 },
+    { ...ended, id: "4", title: "Bench", state: "warned", announcedEnd: "warn", note: "2 red" },
+    { ...ended, id: "5", title: "Export", state: "stopped" },
+    { ...ended, id: "6", title: "Import", state: "interrupted" },
+    { ...ended, id: "7", title: "Sync", state: "succeeded", announcedEnd: "ok" },
+  ];
+  await using screen = await render(
+    <ActionsSection
+      environmentId={environmentId}
+      threadId={ThreadId.make("ended-actions")}
+      runs={[]}
+      actions={actions}
+      compact={false}
+      onStopWatching={null}
+    />,
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Hide actions" }))
+    .toHaveTextContent("2 failed");
+  const rows = [...document.querySelectorAll("[data-thread-details-action-list] > li")];
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "Succeeded: Sync1m 0s",
+    "Tracking interrupted: Import1m 0sTracking interrupted at “Checks”",
+    "Stopped: Export1m 0sStopped at “Checks”",
+    "Finished with a warning: Bench1m 0s2 red",
+    "Failed: Deploy1m 0sAnnounced success, but the command failed",
+    "Failed: Backup1m 0sFailed, code 3",
+    "Finished: Command1m 0sFinished",
+  ]);
+  expect(document.querySelectorAll("[data-thread-details-action-list] .text-success")).toHaveLength(
+    1,
+  );
+});
+
+it("puts an action among the runs by age, its child under it, and opens on its steps", async () => {
+  const id = ThreadId.make("nested-actions");
+  const steps = [
+    { name: "Checks", startedAt: action.startedAt, endedAt: "2026-01-01T00:05:10.000Z" },
+    { name: "Merge queue", startedAt: "2026-01-01T00:05:10.000Z", endedAt: null },
+  ];
+  const registry = AtomRegistry.make({
+    initialValues: [
+      Atom.initialValue(
+        threadActionEnvironment.liveSteps({
+          environmentId,
+          input: { threadId: id, actionId: action.id },
+        }),
+        AsyncResult.success({ steps }),
+      ),
+    ],
+  });
+  await using screen = await render(
+    <RegistryContext value={registry}>
+      <ActionsSection
+        environmentId={environmentId}
+        threadId={id}
+        runs={[finished, { ...running, addedAt: "2026-01-01T00:04:00.000Z" }]}
+        actions={[
+          action,
+          {
+            ...action,
+            id: "bench",
+            parentId: action.id,
+            title: "Bench",
+            step: "Conversations",
+            progress: { done: 12, total: 40, unit: null },
+            startedAt: "2026-01-01T00:06:00.000Z",
+          },
+        ]}
+        compact={false}
+        onStopWatching={null}
+      />
+    </RegistryContext>,
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Hide actions" }))
+    .toHaveTextContent("3 running");
+  const rows = [...document.querySelectorAll("[data-thread-details-action-list] > li")];
+  expect(rows).toHaveLength(3);
+  expect(rows[0]?.textContent).toContain("Deploy");
+  expect(rows[1]?.textContent).toMatch(/Running: Release.*Last news.*Running: Bench.*12\/40/);
+  expect(rows[2]?.textContent).toContain("Lint");
+
+  await screen.getByRole("button", { name: /Running: Release/ }).click();
+  await expect.element(screen.getByRole("link", { name: "ci.example.com" })).toBeVisible();
+  await expect.element(screen.getByText("Announced by the tool")).toBeVisible();
+  expect(rows[1]?.querySelector("ol > li")?.textContent).toBe("Succeeded: Checks3m 10s");
+  expect(rows[1]?.querySelector("ol > li:last-child")?.textContent).toContain(
+    "Running: Merge queue",
+  );
 });
