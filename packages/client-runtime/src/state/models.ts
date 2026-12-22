@@ -232,6 +232,7 @@ export interface EnvironmentThreadShell {
   readonly workflowRun: OrchestrationV2ThreadShell["workflowRun"] | null;
   /** What it and the threads it delegated to spent; null until a turn reports usage. */
   readonly tokenTotals: OrchestrationV2ThreadShell["tokenTotals"] | null;
+  readonly taskProgress?: OrchestrationV2ThreadShell["taskProgress"];
   readonly activeProviderThreadId: OrchestrationV2ThreadShell["activeProviderThreadId"];
   readonly latestRun: ThreadRunSummary | null;
   readonly runtime: ThreadRuntimeSummary | null;
@@ -426,6 +427,7 @@ export function presentThreadShell(
     movedFrom: thread.movedFrom,
     workflowRun: thread.workflowRun ?? null,
     tokenTotals: thread.tokenTotals ?? null,
+    ...(thread.taskProgress === undefined ? {} : { taskProgress: thread.taskProgress }),
     activeProviderThreadId: thread.activeProviderThreadId,
     latestRun,
     runtime,
