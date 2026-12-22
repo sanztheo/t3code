@@ -21,6 +21,7 @@ import {
   sideChatHasStarted,
   sideChatTurnKey,
 } from "@t3tools/client-runtime/unconfirmed-side-chat-fork";
+import { latestOpenSideChat } from "@t3tools/client-runtime/side-thread";
 import { useRef } from "react";
 
 import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
@@ -28,7 +29,7 @@ import { requestConfirmDialog } from "../../confirmDialog";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { startPanelOpen, useRightPanelStore } from "../../rightPanelStore";
-import { readThreadShell, waitForThreadShell } from "../../state/entities";
+import { readSideChats, readThreadShell, waitForThreadShell } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -44,7 +45,11 @@ export type SideChatMessage = Pick<
 };
 
 /** What a new side chat starts with: a message it sends, or a prompt left unsent in its composer. */
-type SideChatStart = { readonly message?: SideChatMessage; readonly draft?: string };
+type SideChatStart = {
+  readonly message?: SideChatMessage;
+  readonly draft?: string;
+  readonly modelSelection?: ModelSelection | undefined;
+};
 
 /**
  * Starts side chats from `threadRef`, or offers none when it is null. `open` forks the thread,
@@ -88,7 +93,9 @@ export function useSideChat(input: {
     reuseUnconfirmed = true,
   ): Promise<boolean> => {
     const { message, draft } = content;
-    const { runtimeMode, modelSelection } = input.readSettings();
+    const settings = input.readSettings();
+    const { runtimeMode } = settings;
+    const modelSelection = content.modelSelection ?? settings.modelSelection;
     const readShell = (targetThreadId: ThreadId) =>
       readThreadShell(scopeThreadRef(threadRef.environmentId, targetThreadId));
     const turnKey = message === undefined ? undefined : sideChatTurnKey(message);
@@ -217,14 +224,37 @@ export function useSideChat(input: {
     openPanel(() => useRightPanelStore.getState().openThread(threadRef, targetThreadId));
     return true;
   };
-  const begin = async (content: SideChatStart) => {
+  const sendToExisting = async (
+    threadRef: ScopedThreadRef,
+    sideChat: NonNullable<ReturnType<typeof readThreadShell>>,
+    { titleSeed, draftAttachments: _draftAttachments, ...message }: SideChatMessage,
+  ): Promise<boolean> => {
+    useRightPanelStore.getState().openThread(threadRef, sideChat.id);
+    const turn = await startThreadTurn({
+      environmentId: threadRef.environmentId,
+      input: {
+        threadId: sideChat.id,
+        message: { messageId: newMessageId(), role: "user", ...message },
+        titleSeed,
+        runtimeMode: sideChat.runtimeMode,
+        interactionMode: sideChat.interactionMode,
+        dispatchMode: "queue",
+      },
+    });
+    if (turn._tag === "Success") return true;
+    reportFailure(turn, m(msg("Could not send the side chat message.")));
+    return false;
+  };
+  const once = async (run: (threadRef: ScopedThreadRef) => Promise<boolean>) => {
     const { threadRef } = input;
     if (!threadRef || pendingRef.current) return false;
     pendingRef.current = true;
-    return start(threadRef, content, startPanelOpen()).finally(() => {
+    return run(threadRef).finally(() => {
       pendingRef.current = false;
     });
   };
+  const begin = (content: SideChatStart) =>
+    once((threadRef) => start(threadRef, content, startPanelOpen()));
   return {
     available: input.threadRef !== null,
     open: useStableCallback((message?: SideChatMessage) => begin(message ? { message } : {})),
@@ -233,5 +263,14 @@ export function useSideChat(input: {
       void begin({ draft });
       return true;
     }),
+    /** Queues in the latest open side chat on its own settings, or starts one on `modelSelection`. */
+    ask: useStableCallback((message: SideChatMessage, modelSelection: ModelSelection | undefined) =>
+      once((threadRef) => {
+        const sideChat = latestOpenSideChat(readSideChats(threadRef));
+        return sideChat === null
+          ? start(threadRef, { message, modelSelection }, startPanelOpen())
+          : sendToExisting(threadRef, sideChat, message);
+      }),
+    ),
   };
 }
