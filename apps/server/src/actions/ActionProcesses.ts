@@ -80,26 +80,29 @@ const make = Effect.gen(function* () {
       );
   };
 
-  const proc = Effect.fnUntraced(function* (pids: ReadonlyArray<number> | undefined) {
-    const read =
-      pids ??
-      (yield* fileSystem.readDirectory("/proc"))
-        .filter((name) => /^\d+$/u.test(name))
-        .map((name) => Number(name));
-    const found = yield* Effect.forEach(
-      read,
-      (pid) =>
-        fileSystem.readLink(`/proc/${pid}/fd/1`).pipe(
-          Effect.option,
-          Effect.map((file) => {
-            const taskId = TASK_OUTPUT.exec(Option.getOrElse(file, () => ""))?.[1];
-            return taskId === undefined ? [] : [[pid, taskId] as const];
-          }),
-        ),
-      { concurrency: 16 },
-    );
-    return new Map(found.flat());
-  }, Effect.orElseSucceed(() => new Map<number, string>()));
+  const proc = Effect.fnUntraced(
+    function* (pids: ReadonlyArray<number> | undefined) {
+      const read =
+        pids ??
+        (yield* fileSystem.readDirectory("/proc"))
+          .filter((name) => /^\d+$/u.test(name))
+          .map((name) => Number(name));
+      const found = yield* Effect.forEach(
+        read,
+        (pid) =>
+          fileSystem.readLink(`/proc/${pid}/fd/1`).pipe(
+            Effect.option,
+            Effect.map((file) => {
+              const taskId = TASK_OUTPUT.exec(Option.getOrElse(file, () => ""))?.[1];
+              return taskId === undefined ? [] : [[pid, taskId] as const];
+            }),
+          ),
+        { concurrency: 16 },
+      );
+      return new Map(found.flat());
+    },
+    Effect.orElseSucceed(() => new Map<number, string>()),
+  );
 
   return ActionProcesses.of({
     table:
