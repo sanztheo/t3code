@@ -342,6 +342,7 @@ import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
 import type { TelemetryOwner } from "./telemetry/Identify.ts";
 import * as TokenUsage from "./usage/TokenUsage.ts";
+import * as SolvaUsage from "./solvaUsage/SolvaUsage.ts";
 import * as UsageService from "./usage/UsageService.ts";
 import * as WrappedService from "./wrapped/WrappedService.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
@@ -3513,6 +3514,7 @@ const layerWsRpc = (
               );
         const usage = yield* UsageService.UsageService;
         const wrapped = yield* WrappedService.WrappedService;
+        const solvaUsage = yield* SolvaUsage.SolvaUsage;
         const tokenUsage = yield* TokenUsage.TokenUsage;
         const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
         const projectCloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
@@ -4499,6 +4501,7 @@ const layerWsRpc = (
           [WS_METHODS.serverGetProcessResourceHistory]: (input) =>
             processResourceMonitor.readHistory(input),
           [WS_METHODS.serverGetUsageSummary]: (input) => usage.readSummary(input),
+          [WS_METHODS.solvaUsageRead]: (input) => solvaUsage.read(input),
           [WS_METHODS.serverGetConversationUsage]: (input) =>
             tokenUsage.conversations(input).pipe(
               Effect.map((conversations) => ({ conversations })),

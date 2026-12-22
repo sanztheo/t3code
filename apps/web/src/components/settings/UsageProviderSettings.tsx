@@ -22,6 +22,7 @@ import {
 } from "./SettingsItemRow";
 import { useSearchableSetting } from "./settingsSearch";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { SolvaUsageSettings } from "./SolvaUsageSettings";
 
 const KIND_ICONS = { cliproxy: NetworkIcon, http: LinkIcon };
 
@@ -116,6 +117,7 @@ export function UsageProviderSettings({
           );
         })}
       </SettingsSection>
+      <SolvaUsageSettings environmentId={environmentId} readOnly={readOnly} />
       {editing !== null && !readOnly ? (
         <UsageLimitSourceDialog
           target={editing}

@@ -16,6 +16,7 @@ import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import type { MessageResolver } from "../../i18n/messages";
+import { SOLVA_USAGE_TITLE } from "../solvaUsage/solvaUsageTitle";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
@@ -1353,6 +1354,14 @@ const SETTINGS_SEARCH_ITEMS = [
       ),
     ],
     providerSettingsOnly: true,
+  },
+  {
+    id: "solva-usage",
+    title: SOLVA_USAGE_TITLE,
+    to: "/settings/providers",
+    searchTerms: [msg("usage link balance credits cost providers paste replace remove")],
+    providerSettingsOnly: true,
+    primaryEnvironmentOnly: true,
   },
   {
     id: "text-generators",
