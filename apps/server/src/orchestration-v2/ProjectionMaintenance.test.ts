@@ -778,7 +778,29 @@ it.effect("a deleted thread keeps only its tombstone", () =>
     const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const now = yield* DateTime.now;
-    const deleted = makeThread(ThreadId.make("thread:purge-deleted"), now);
+    const at = DateTime.formatIso(now);
+    const plain = makeThread(ThreadId.make("thread:purge-deleted"), now);
+    const deleted = {
+      ...plain,
+      actions: [
+        {
+          id: "action1",
+          parentId: null,
+          title: `Ship ${plain.title}`,
+          announced: true,
+          state: "succeeded" as const,
+          announcedEnd: "ok" as const,
+          exitCode: 0,
+          note: null,
+          step: null,
+          progress: null,
+          url: null,
+          startedAt: at,
+          endedAt: at,
+          updatedAt: at,
+        },
+      ],
+    };
     const live = makeThread(ThreadId.make("thread:purge-live"), now);
     yield* writeThread(deleted, now);
     yield* writeThread(live, now);

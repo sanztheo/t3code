@@ -621,14 +621,16 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
           WHERE thread_id = ${threadId} AND deleted_at IS NOT NULL
         )`;
         const tombstone = sql`(
-          SELECT json_remove(json_set(payload_json, '$.title', ${DELETED_THREAD_TITLE}), '$.guestShare')
+          SELECT json_remove(json_set(payload_json, '$.title', ${DELETED_THREAD_TITLE}), '$.guestShare', '$.actions', '$.ciRuns')
           FROM orchestration_v2_projection_threads WHERE thread_id = ${threadId}
         )`;
         yield* sql`
           UPDATE orchestration_events
           SET payload_json = json_remove(
             json_set(payload_json, '$.title', ${DELETED_THREAD_TITLE}),
-            '$.guestShare'
+            '$.guestShare',
+            '$.actions',
+            '$.ciRuns'
           )
           WHERE application_event_version = 2
             AND aggregate_kind = 'thread'
@@ -741,14 +743,16 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
           let purged = 0;
           for (const { thread_id: threadId } of threads) {
             const tombstone = sql`(
-              SELECT json_remove(json_set(payload_json, '$.title', ${DELETED_THREAD_TITLE}), '$.guestShare')
+              SELECT json_remove(json_set(payload_json, '$.title', ${DELETED_THREAD_TITLE}), '$.guestShare', '$.actions', '$.ciRuns')
               FROM orchestration_v2_projection_threads WHERE thread_id = ${threadId}
             )`;
             yield* sql`
               UPDATE orchestration_events
               SET payload_json = json_remove(
                 json_set(payload_json, '$.title', ${DELETED_THREAD_TITLE}),
-                '$.guestShare'
+                '$.guestShare',
+                '$.actions',
+                '$.ciRuns'
               )
               WHERE application_event_version = 2
                 AND aggregate_kind = 'thread'

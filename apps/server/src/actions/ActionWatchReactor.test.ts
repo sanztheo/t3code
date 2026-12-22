@@ -166,7 +166,7 @@ const setup = Effect.fn("setup")(function* (name: string) {
   const itemIdOf = (command: string) => TurnItemId.make(`${threadId}-${command}`);
   const command = (
     label: string,
-    status: "running" | "completed" | "failed" | "interrupted",
+    status: "running" | "completed" | "failed" | "interrupted" | "cancelled",
     fields: {
       readonly input?: string;
       readonly description?: string;
@@ -405,6 +405,53 @@ it.layer(layerTest)("ActionWatchReactor", (it) => {
     }),
   );
 
+  it.effect(
+    "does not blame a tool for the next one, nor for being stopped while it cleans up",
+    () =>
+      Effect.gen(function* () {
+        const kit = yield* setup("blame");
+        yield* kit.startReactor;
+        yield* kit.script("one.sh", `A=$(action start One); wait_for_test; action end "$A" ok`);
+        yield* kit.script(
+          "two.sh",
+          `A=$(action start Two); wait_for_test; action end "$A" fail; exit 1`,
+        );
+        yield* kit.command("both", "running", { nativeId: "call-2" });
+        const both = yield* kit.run("task6", "./one.sh && ./two.sh", {
+          CODEX_TOOL_CALL_ID: "call-2",
+        });
+        yield* kit.pollUntil((found) => found.length === 1);
+        yield* both.goOn;
+        yield* kit.pollUntil((found) => found.length === 2);
+        yield* both.goOn;
+        yield* both.ended;
+        yield* kit.command("both", "failed", { nativeId: "call-2", exitCode: 1 });
+        const told = yield* kit.pollUntil((found) => found[1]?.exitCode === 1);
+        assert.deepEqual(
+          told.map(({ title, state }) => [title, state]),
+          [
+            ["One", "succeeded"],
+            ["Two", "failed"],
+          ],
+        );
+
+        yield* kit.script(
+          "bench.sh",
+          `A=$(action start Bench); wait_for_test; action step "$A" Cleanup; wait_for_test; exit 143`,
+        );
+        yield* kit.command("bench", "running", { nativeId: "call-3" });
+        const bench = yield* kit.run("task7", "./bench.sh", { CODEX_TOOL_CALL_ID: "call-3" });
+        yield* kit.pollUntil((found) => found.length === 3);
+        yield* kit.command("bench", "interrupted", { nativeId: "call-3" });
+        yield* bench.goOn;
+        yield* kit.pollUntil((found) => found[2]?.step === "Cleanup");
+        yield* bench.goOn;
+        yield* bench.ended;
+        const stopped = yield* kit.pollUntil((found) => found[2]?.state !== "running");
+        assert.equal(stopped[2]?.state, "stopped");
+      }),
+  );
+
   it.effect("takes up after a restart what tools said meanwhile, and what commands wrote", () =>
     Effect.gen(function* () {
       const kit = yield* setup("restart");
@@ -514,6 +561,61 @@ it.layer(layerTest)("ActionWatchReactor", (it) => {
           ["killed", "stopped", null],
         ],
       );
+    }),
+  );
+
+  it.effect("tells how a command ended after its run, its task or its process seemed over", () =>
+    Effect.gen(function* () {
+      const kit = yield* setup("late");
+      yield* kit.startReactor;
+      const now = DateTime.formatIso(yield* DateTime.now);
+      yield* kit.orchestrator.dispatch({
+        type: "thread.ci-runs.watch",
+        commandId: CommandId.make(`${kit.threadId}-watch`),
+        threadId: kit.threadId,
+        runs: [
+          {
+            host: "github.com",
+            repository: "acme/web",
+            runId: 7_700_002,
+            name: "Tests",
+            status: "completed",
+            conclusion: "success",
+            attempt: 1,
+            startedAt: now,
+            completedAt: now,
+            addedAt: now,
+            watching: false,
+          },
+        ],
+      });
+      const deploy = {
+        description: "deploy",
+        input: "gh run watch 7700002 --exit-status && ./deploy.sh",
+      };
+      const codex = { description: "codex", nativeId: "call-4" };
+      const server = { description: "server", output: kit.launched("server") };
+      yield* kit.command("deploy", "running", deploy);
+      yield* kit.command("codex", "running", codex);
+      yield* kit.command("server", "running", server);
+      // It stands for a process the command left behind, which still prints to the same file.
+      yield* kit.run("server", "read -r _");
+      yield* kit.command("server", "completed", server);
+      yield* kit.listed("server");
+      yield* kit.pollUntil((found) => found.length === 3);
+
+      yield* kit.command("deploy", "failed", { ...deploy, exitCode: 1 });
+      yield* kit.command("codex", "cancelled", codex);
+      yield* kit.fileSystem.writeFileString(kit.outputFile("server"), "\n[exited with code 1]\n", {
+        flag: "a",
+      });
+      yield* kit.listed();
+      const ended = yield* kit.pollUntil((found) => found.every((row) => row.state !== "running"));
+      const states = (found: ReadonlyArray<ThreadAction>) =>
+        Object.fromEntries(found.map((row) => [row.title, row.state]));
+      assert.deepEqual(states(ended), { deploy: "failed", codex: "unknown", server: "failed" });
+      yield* kit.command("codex", "failed", { ...codex, exitCode: 1 });
+      yield* kit.pollUntil((found) => states(found).codex === "failed");
     }),
   );
 
