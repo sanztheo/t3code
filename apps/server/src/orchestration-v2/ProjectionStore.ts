@@ -1033,6 +1033,10 @@ export interface ProjectionStoreV2Shape {
     readonly threadId: ThreadId;
     readonly itemId: TurnItemId;
   }) => Effect.Effect<OrchestrationV2TurnItem | null, ProjectionStoreV2Error>;
+  /** For a caller that knows the item but not its thread. */
+  readonly getTurnItemById: (
+    itemId: TurnItemId,
+  ) => Effect.Effect<OrchestrationV2TurnItem | null, ProjectionStoreV2Error>;
   readonly getMessagesById: (
     threadId: ThreadId,
     messageIds: ReadonlyArray<MessageId>,
@@ -1204,6 +1208,11 @@ export interface ProjectionStoreV2Shape {
   ) => Effect.Effect<ReadonlyArray<ProjectionThreadPullRequests>, ProjectionStoreV2Error>;
   /** Open threads with a CI run still watched. */
   readonly getThreadIdsWatchingCiRuns: Effect.Effect<
+    ReadonlyArray<ThreadId>,
+    ProjectionStoreV2Error
+  >;
+  /** Threads that show an agent's action as running, archived ones included. */
+  readonly getThreadIdsWithRunningActions: Effect.Effect<
     ReadonlyArray<ThreadId>,
     ProjectionStoreV2Error
   >;
@@ -15104,6 +15113,31 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
     );
 
+    const getThreadIdsWithRunningActions: ProjectionStoreV2Shape["getThreadIdsWithRunningActions"] =
+      sql<{ readonly thread_id: string }>`
+        SELECT thread_id FROM orchestration_v2_projection_threads
+        WHERE deleted_at IS NULL
+          AND instr(payload_json, '"actions":[{') > 0
+          AND EXISTS (
+            SELECT 1 FROM json_each(payload_json, '$.actions')
+            WHERE json_extract(value, '$.state') = 'running'
+          )
+      `.pipe(
+        Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))),
+        Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
+      );
+
+    const getTurnItemById: ProjectionStoreV2Shape["getTurnItemById"] = (itemId) =>
+      sql<{ payload_json: string }>`
+        SELECT payload_json FROM orchestration_v2_projection_turn_items
+        WHERE turn_item_id = ${itemId}
+      `.pipe(
+        Effect.flatMap(([row]) =>
+          row === undefined ? Effect.succeed(null) : decodeTurnItemPayload(row.payload_json),
+        ),
+        Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
+      );
+
     const getThreadWorktreePaths: ProjectionStoreV2Shape["getThreadWorktreePaths"] = (options) =>
       sql<{ readonly thread_id: string; readonly worktree_path: string }>`
         SELECT thread_id,
@@ -16605,6 +16639,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         ),
       getThreadsWithPullRequests: independent(getThreadsWithPullRequests),
       getThreadIdsWatchingCiRuns: getThreadIdsWatchingCiRuns.pipe(NodeSqliteClient.readOnly),
+      getThreadIdsWithRunningActions: getThreadIdsWithRunningActions.pipe(
+        NodeSqliteClient.readOnly,
+      ),
       getThreadTitles: independent(getThreadTitles),
       getThreadLinkMetadata: independent(getThreadLinkMetadata),
       getThreadWorktreePaths: independent(getThreadWorktreePaths),
@@ -16664,6 +16701,17 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               return event.payload;
           return value;
         }).pipe(NodeSqliteClient.readOnly, ProgressBuffer.capture(sql, input.threadId)),
+      getTurnItemById: (itemId) =>
+        Effect.flatMap(ProgressBuffer.view, (buffered) => {
+          const isItem = ({ event }: OrchestrationV2StoredEvent) =>
+            event.type === "turn-item.updated" && event.payload.id === itemId;
+          const threadId = buffered?.find(isItem)?.event.threadId;
+          if (threadId === undefined) return getTurnItemById(itemId);
+          return withPending(threadId, getTurnItemById(itemId), (value, pending) => {
+            const event = pending.find(isItem)?.event;
+            return event?.type === "turn-item.updated" ? event.payload : value;
+          });
+        }).pipe(NodeSqliteClient.readOnly, ProgressBuffer.capture(sql)),
       getMessagesById: (id, ids) =>
         withPending(id, getMessagesById(id, ids), (messages, pending) => {
           for (const { event } of pending)

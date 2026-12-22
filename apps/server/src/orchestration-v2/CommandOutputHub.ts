@@ -57,8 +57,13 @@ export interface CommandOutputHubShape {
       readonly chunk: string;
       readonly replace?: boolean | undefined;
       readonly snapshot?: (() => string) | undefined;
+      readonly taskId?: string | undefined;
     },
   ) => Effect.Effect<void>;
+  /** The provider's own task for each command that has one, as the command starts. */
+  readonly commandTasks: Stream.Stream<CommandOutputTarget & { readonly taskId: string }>;
+  /** When a running command last printed, or null. */
+  readonly lastOutputAt: (target: CommandOutputTarget) => Effect.Effect<number | null>;
   /** The chunks that name a CI run, as commands print them. */
   readonly ciRunOutput: Stream.Stream<CommandOutputTarget & { readonly chunk: string }>;
   /** Retains the tail briefly for settlements without output; otherwise rows use persisted output. */
@@ -126,6 +131,8 @@ export const make = Effect.gen(function* () {
   const finished = new Map<string, TerminalOutputBuffer>();
   const subscribers = new Map<string, Set<Subscriber>>();
   const ciRunOutput = yield* PubSub.sliding<CommandOutputTarget & { readonly chunk: string }>(64);
+  const commandTasks = yield* PubSub.sliding<CommandOutputTarget & { readonly taskId: string }>(256);
+  const outputTimes = new Map<string, number>();
   /** Ends of output that may hold only the start of a CI run's number. */
   const cutCiRuns = new Map<string, string>();
 
@@ -161,9 +168,16 @@ export const make = Effect.gen(function* () {
     );
 
   const append: CommandOutputHubShape["append"] = (input) =>
-    Effect.suspend(() => {
-      if (input.chunk.length === 0 && !input.replace) return Effect.void;
-      const key = commandKey(input);
+    Effect.gen(function* () {
+      const target = { threadId: input.threadId, itemId: input.itemId };
+      if (input.taskId !== undefined) {
+        yield* PubSub.publish(commandTasks, { ...target, taskId: input.taskId });
+      }
+      if (input.chunk.length === 0 && !input.replace) return;
+      const key = commandKey(target);
+      if (input.chunk.length > 0) {
+        setBounded(outputTimes, key, yield* Clock.currentTimeMillis, MAX_LIVE_COMMANDS);
+      }
       const previous = tails.get(key);
       const recover = !input.replace && previous === undefined ? input.snapshot : undefined;
       const replace = input.replace === true || recover !== undefined;
@@ -177,16 +191,17 @@ export const make = Effect.gen(function* () {
           subscriber.pendingAppend = "";
         }
       });
-      const target = { threadId: input.threadId, itemId: input.itemId };
       // A replacement holds the whole output, so nothing cut earlier precedes it.
       if (replace) cutCiRuns.delete(key);
-      return publishCiRuns(target, key, chunk).pipe(Effect.andThen(wakeAll(key, chunk, replace)));
+      yield* publishCiRuns(target, key, chunk);
+      yield* wakeAll(key, chunk, replace);
     });
 
   const finish: CommandOutputHubShape["finish"] = (target) =>
     Effect.sync(() => {
       const key = commandKey(target);
       cutCiRuns.delete(key);
+      outputTimes.delete(key);
       const tail = tails.get(key);
       if (tail === undefined) return;
       tails.delete(key);
@@ -361,6 +376,8 @@ export const make = Effect.gen(function* () {
   return CommandOutputHub.of({
     append,
     ciRunOutput: Stream.fromPubSub(ciRunOutput),
+    commandTasks: Stream.fromPubSub(commandTasks),
+    lastOutputAt: (target) => Effect.sync(() => outputTimes.get(commandKey(target)) ?? null),
     finish,
     subscribe,
     withLiveOutput,

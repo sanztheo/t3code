@@ -46,6 +46,7 @@ import {
   type CiRunNews,
 } from "./ciRuns.ts";
 import * as CiRunSource from "./CiRunSource.ts";
+import { readCommandOutput } from "./commandOutputFile.ts";
 
 export const POLL_INTERVAL = "12 seconds";
 /** Reads in a row that no account may make before the watch ends. */
@@ -60,7 +61,6 @@ const RERUN_LOOKS_SECONDS = [2, 5, 10, 15];
 const OUTPUT_LOOK_SECONDS_MAX = 15;
 /** Reads before a task its provider never listed counts as ended. */
 const UNLISTED_LOOKS = 3;
-const OUTPUT_READ_MAX_BYTES = 256 * 1024;
 /** Longer than a run's address, which two reads may cut in half. */
 const OUTPUT_OVERLAP_CHARS = 300;
 const REMEMBERED_MAX = 4_000;
@@ -602,26 +602,10 @@ const make = Effect.gen(function* () {
     yield* followInBackground(threadId, item, intents);
   });
 
-  const readOutput = Effect.fn("CiRunWatchReactor.readOutput")(function* (
-    file: string,
-    offset: number,
-  ) {
-    const info = yield* fileSystem.stat(file);
-    const writtenAt = Option.getOrUndefined(info.mtime)?.getTime();
-    const size = Number(info.size);
-    if (size === offset) return { text: "", offset, writtenAt };
-    const start = Math.max(size < offset ? 0 : offset, size - OUTPUT_READ_MAX_BYTES);
-    const handle = yield* fileSystem.open(file, { flag: "r" });
-    yield* handle.seek(BigInt(start), "start");
-    const bytes = Option.getOrElse(yield* handle.readAlloc(size - start), () => new Uint8Array());
-    // What was left out must not join the two parts into one number.
-    const gap = start === offset ? "" : "\n";
-    return {
-      text: gap + new TextDecoder().decode(bytes),
-      offset: start + bytes.byteLength,
-      writtenAt,
-    };
-  }, Effect.scoped);
+  const readOutput = (file: string, offset: number) =>
+    readCommandOutput(file, offset).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+    );
 
   /** Claude answers at once for a background command, so its runs are read from its output file. */
   const followOutputFile = Effect.fn("CiRunWatchReactor.followOutputFile")(
