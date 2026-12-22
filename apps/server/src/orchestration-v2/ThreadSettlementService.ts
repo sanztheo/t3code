@@ -261,6 +261,7 @@ export function isAutoSettlementCandidate(
   if (backgroundWorkHoldsCompletion(pendingTasks)) return false;
   // Settling ends a watch, which would silently drop a reviewer's later comments.
   if (pendingTasks.some(isPullRequestWatchTask)) return false;
+  if (thread.ciRuns?.some((run) => run.watching)) return false;
   return !threadHasQueuedTurnStart(thread, nowMs);
 }
 

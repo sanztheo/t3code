@@ -68,6 +68,7 @@ import {
 } from "./checkpointDiff.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ThreadIssueKey, ThreadIssueLink, ThreadIssueLinkSource } from "./issue.ts";
+import { CiRunKey, CiRunReport, ThreadCiRun } from "./ciRun.ts";
 import {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
@@ -626,6 +627,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   branchPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
   /** Issues linked to this thread; optional so pre-linking servers still decode. */
   issues: Schema.optional(Schema.Array(ThreadIssueLink)),
+  ciRuns: Schema.optional(Schema.Array(ThreadCiRun)),
   activeProviderThreadId: Schema.NullOr(ProviderThreadId),
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
@@ -1731,6 +1733,7 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
       ),
       /** The other pull requests one wake covers; outdated ones leave it before it starts. */
       otherPullRequests: Schema.optional(Schema.Array(MonitorPullRequestStamp)),
+      ciRuns: Schema.optional(Schema.Array(CiRunReport)),
     }),
     Schema.Struct({ kind: Schema.Literal("background_task") }),
     Schema.Struct({
@@ -2823,6 +2826,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   branchPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
   /** Issues linked to this thread; optional so pre-linking servers still decode. */
   issues: Schema.optional(Schema.Array(ThreadIssueLink)),
+  ciRuns: Schema.optional(Schema.Array(ThreadCiRun)),
   lineage: OrchestrationV2AppThreadLineage,
   forkedFrom: Schema.NullOr(OrchestrationV2AppThread.fields.forkedFrom),
   activeProviderThreadId: Schema.NullOr(ProviderThreadId),
@@ -2925,6 +2929,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   pullRequests: OrchestrationV2ThreadShell.fields.pullRequests,
   branchPullRequest: OrchestrationV2ThreadShell.fields.branchPullRequest,
   issues: OrchestrationV2ThreadShell.fields.issues,
+  ciRuns: OrchestrationV2ThreadShell.fields.ciRuns,
   lineage: Schema.optionalKey(OrchestrationV2ThreadShell.fields.lineage),
   forkedFrom: Schema.optionalKey(OrchestrationV2ThreadShell.fields.forkedFrom),
   activeProviderThreadId: Schema.optionalKey(
@@ -3904,6 +3909,13 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     ...ThreadIssueKey.fields,
   }),
+  /** Ends a run's watch and takes it off the thread; nothing more is reported about it. */
+  Schema.Struct({
+    type: Schema.Literal("thread.ci-run.unwatch"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    ...CiRunKey.fields,
+  }),
   Schema.Struct({
     type: Schema.Literal("thread.pull-request.watch"),
     commandId: CommandId,
@@ -4324,6 +4336,26 @@ const OrchestrationV2InternalCommand = Schema.Union([
         includesRemarks: Schema.optional(Schema.Boolean),
         /** With `others`, each pull request's own part, in the same order. */
         sections: Schema.optional(Schema.Array(PullRequestWakeSection)),
+      }),
+    ),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("thread.ci-runs.watch"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runs: Schema.Array(ThreadCiRun),
+  }),
+  /** Records reads of runs still watched since the same `addedAt`; otherwise nothing changes. */
+  Schema.Struct({
+    type: Schema.Literal("thread.ci-runs.sync"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runs: Schema.Array(ThreadCiRun),
+    wake: Schema.optional(
+      Schema.Struct({
+        messageId: MessageId,
+        text: Schema.String,
+        notification: OrchestrationV2Notification,
       }),
     ),
   }),
