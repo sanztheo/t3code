@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- the tools under test are real processes that print to a file descriptor.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 
@@ -58,6 +59,14 @@ const adapter = {
 
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerPlatform = Layer.mergeAll(NodeCrypto.layer, NodeServices.layer);
+/** The system answers in real time, which the test's clock outruns. */
+const layerProcesses = Layer.effect(
+  ActionProcesses.ActionProcesses,
+  Effect.map(ActionProcesses.ActionProcesses, ({ table, tasks }) => ({
+    table: TestClock.withLive(table),
+    tasks: (pids?: ReadonlyArray<number>) => TestClock.withLive(tasks(pids)),
+  })),
+).pipe(Layer.provide(ActionProcesses.layer), Layer.provide(ProcessRunner.layer));
 const layerTest = Layer.mergeAll(
   ProviderReplayHarness.layerWithRegistry(
     { name: "action-watch-reactor" },
@@ -70,7 +79,7 @@ const layerTest = Layer.mergeAll(
   ),
   ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
   ServerConfig.layerTest(process.cwd(), { prefix: "t3-actions-" }),
-  ActionProcesses.layer.pipe(Layer.provide(ProcessRunner.layer)),
+  layerProcesses,
 ).pipe(Layer.provideMerge(layerPlatform));
 
 /** What a tool puts in its script. `wait` holds it until the test goes on. */
@@ -253,7 +262,7 @@ const setup = Effect.fn("setup")(function* (name: string) {
         NodeFS.closeSync(output);
         const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
         return {
-          goOn: Effect.sync(() => child.stdin.write("\n")),
+          goOn: Effect.sync(() => child.stdin?.write("\n")),
           kill: Effect.sync(() => child.kill("SIGKILL")).pipe(
             Effect.andThen(Effect.promise(() => exited)),
           ),

@@ -170,11 +170,12 @@ export const make = Effect.gen(function* () {
     );
 
   const append: CommandOutputHubShape["append"] = ({ chunk, replace, taskId, ...target }) =>
-    Effect.gen(function* () {
-      if (taskId !== undefined) yield* PubSub.publish(commandTasks, { ...target, taskId });
-      if (chunk.length === 0) return;
+    Effect.suspend(() => {
+      if (taskId !== undefined) {
+        return Effect.asVoid(PubSub.publish(commandTasks, { ...target, taskId }));
+      }
+      if (chunk.length === 0) return Effect.void;
       const key = commandKey(target);
-      setBounded(outputTimes, key, yield* Clock.currentTimeMillis, MAX_LIVE_COMMANDS);
       const tail = appendTerminalOutputScreen(
         replace === true
           ? EMPTY_TERMINAL_OUTPUT_SCREEN
@@ -188,9 +189,16 @@ export const make = Effect.gen(function* () {
           subscriber.pendingAppend = "";
         }
       });
-      yield* publishCiRuns(target, key, chunk);
-      yield* wakeAll(key, chunk, replace === true);
+      return Effect.map(Clock.currentTimeMillis, (now) =>
+        setBounded(outputTimes, key, now, MAX_LIVE_COMMANDS),
+      ).pipe(
+        Effect.andThen(publishCiRuns(target, key, chunk)),
+        Effect.andThen(wakeAll(key, chunk, replace === true)),
+      );
     });
+
+  const lastOutputAt: CommandOutputHubShape["lastOutputAt"] = (target) =>
+    Effect.sync(() => outputTimes.get(commandKey(target)) ?? null);
 
   const finish: CommandOutputHubShape["finish"] = (target) =>
     Effect.sync(() => {
@@ -369,7 +377,7 @@ export const make = Effect.gen(function* () {
     append,
     ciRunOutput: Stream.fromPubSub(ciRunOutput),
     commandTasks: Stream.fromPubSub(commandTasks),
-    lastOutputAt: (target) => Effect.sync(() => outputTimes.get(commandKey(target)) ?? null),
+    lastOutputAt,
     finish,
     subscribe,
     withLiveOutput,
