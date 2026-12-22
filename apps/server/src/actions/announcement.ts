@@ -87,7 +87,10 @@ const VERBS = new Map<
   string,
   (said: Announcement, text: string, at: number) => Partial<Announcement> | null
 >([
-  ["pid", (said, text) => (/^[1-9]\d{0,9}$/u.test(text) ? { pid: said.pid ?? Number(text) } : null)],
+  [
+    "pid",
+    (said, text) => (/^[1-9]\d{0,9}$/u.test(text) ? { pid: said.pid ?? Number(text) } : null),
+  ],
   ["thread", (said, text) => (text === "" ? null : { threadId: said.threadId ?? text })],
   ["call", (said, text) => (text === "" ? null : { callId: said.callId ?? text })],
   ["parent", (said, text) => (ACTION_ID.test(text) ? { parentId: said.parentId ?? text } : null)],
