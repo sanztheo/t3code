@@ -32,7 +32,7 @@ export const readAnnouncementFile = (file: string, offset: number) =>
           text += "\n";
           await readTo(Math.max(at, info.size - CHUNK_BYTES), Math.min(info.size - at, CHUNK_BYTES));
         }
-        return { text, offset: at };
+        return { text, offset: at, createdAt: info.birthtimeMs };
       } finally {
         await handle.close();
       }
