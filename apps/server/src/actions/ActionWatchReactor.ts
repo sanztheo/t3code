@@ -271,7 +271,8 @@ const make = Effect.gen(function* () {
     } else if (active) {
       return false;
     }
-    if (active || command.output !== null || command.end !== null) return true;
+    if (active || command.output !== null) return true;
+    if (command.end !== null && command.end.kind !== "lost") return true;
     if (launch !== null) {
       goOnInBackground(command, launch);
       return true;
@@ -447,6 +448,12 @@ const make = Effect.gen(function* () {
     action.diedAt === null &&
     action.relayedAt === null;
 
+  /** A tool ends with its command, unless Stop leaves it to clean up. */
+  const endsSoon = ({ command }: AnnouncedAction, now: number) =>
+    command !== null &&
+    command.end !== null &&
+    (command.end.kind !== "stopped" || now < (command.endedAt ?? 0) + DEATH_GRACE_MS);
+
   const lookAtProcesses = Effect.fn("ActionWatchReactor.lookAtProcesses")(function* (now: number) {
     let tableAt = now;
     const table = yield* Effect.cached(
@@ -465,8 +472,10 @@ const make = Effect.gen(function* () {
       }
     }
     const live = [...actions.values()].filter(isLive);
-    const commandEnded = live.some(({ command }) => command !== null && command.end !== null);
-    const due = commandEnded || processesAt === now || now >= processesAt + LOOK_INTERVAL_MS;
+    const due =
+      live.some((action) => endsSoon(action, now)) ||
+      processesAt === now ||
+      now >= processesAt + LOOK_INTERVAL_MS;
     if (live.length === 0 || !due) return;
     const running = yield* table;
     for (const action of live) {
@@ -676,15 +685,17 @@ const make = Effect.gen(function* () {
   const forget = (
     waiting: ReadonlyMap<ThreadId, number>,
     ended: {
-      readonly commands: ReadonlyArray<AgentCommand>;
+      readonly commands: ReadonlyMap<AgentCommand, CommandEnd>;
       readonly actions: ReadonlyArray<AnnouncedAction>;
     },
   ) => {
-    for (const command of ended.commands) {
+    for (const [command, end] of ended.commands) {
+      // Its result came while the row that lacked it was being saved.
+      if (command.end !== end) continue;
       const listThreadId = listThreads.get(command.threadId);
       if (listThreadId !== undefined && waiting.has(listThreadId)) continue;
       commands.delete(command.itemId);
-      const mayTell = command.end?.kind === "lost" && command.long && !command.announced;
+      const mayTell = end.kind === "lost" && command.long && !command.announced;
       const ids = mayTell ? lost : over;
       ids.add(command.itemId);
       dropOldest(ids);
@@ -718,7 +729,7 @@ const make = Effect.gen(function* () {
       if (action.closed) continue;
       if (action.command === null && action.linkLooks > 0) due.push(now + 1_000);
       if (isLive(action)) {
-        due.push(action.command?.end ? now + 1_000 : processesAt + LOOK_INTERVAL_MS);
+        due.push(endsSoon(action, now) ? now + 1_000 : processesAt + LOOK_INTERVAL_MS);
       }
       if (awaitsCode(action, now)) due.push(action.foundDeadAt + DEATH_GRACE_MS);
     }
@@ -798,7 +809,7 @@ const make = Effect.gen(function* () {
     for (const action of actions.values()) {
       if (!action.closed) add(action.threadId, actionRow(action, now));
     }
-    const endedCommands: Array<AgentCommand> = [];
+    const endedCommands = new Map<AgentCommand, CommandEnd>();
     for (const command of commands.values()) {
       const listThreadId =
         command.announced || !isLong(command, now) ? null : yield* listThreadOf(command.threadId);
@@ -806,7 +817,7 @@ const make = Effect.gen(function* () {
       if (listThreadId !== null && !showsRun) add(listThreadId, commandRow(command));
       // The run it failed beside may have succeeded without T3 Code knowing yet.
       const awaitsRun = showsRun && command.runGoesOn && hasFailed(command);
-      if (command.end !== null && !awaitsRun) endedCommands.push(command);
+      if (command.end !== null && !awaitsRun) endedCommands.set(command, command.end);
     }
     for (const [threadId, all] of rows) {
       const running = all.filter(({ state }) => state === "running");
@@ -919,7 +930,7 @@ const make = Effect.gen(function* () {
       yield* forkParked(
         Stream.runForEach(commandOutput.ciRunOutput, ({ itemId, chunk }) => {
           const command = commands.get(itemId);
-          if (command === undefined || command.showsRun) return Effect.void;
+          if (command === undefined) return Effect.void;
           nameRuns(command, chunk);
           return Effect.void;
         }),
