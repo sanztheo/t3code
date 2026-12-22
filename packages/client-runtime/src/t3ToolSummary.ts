@@ -877,6 +877,52 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "watch-ci": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Watching ${{ count }} CI run`,
+                other: part`Watching ${{ count }} CI runs`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to watch ${{ count }} CI run`,
+                other: part`Tried to watch ${{ count }} CI runs`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "unwatch-ci": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Stopped watching ${{ count }} CI run`,
+                other: part`Stopped watching ${{ count }} CI runs`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to stop watching ${{ count }} CI run`,
+                other: part`Tried to stop watching ${{ count }} CI runs`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "read-pr-guide": {
       const count = selected.length;
       label = done

@@ -61,6 +61,7 @@ describe("thread details items", () => {
     ).toEqual([
       "relationships",
       "tasks",
+      "ciRuns",
       "decisions",
       "usage",
       "context",
