@@ -18,6 +18,7 @@ import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
+import { ExplainQuestionSettings } from "./ExplainQuestionSettings";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
@@ -43,6 +44,7 @@ export function LabsSettingsPanel() {
         {isElectron && !isMacPlatform(navigator.platform) ? <KeepRunningInTrayRow /> : null}
         <DeleteOldToolCallsRow />
       </SettingsSection>
+      <ExplainQuestionSettings />
       <SettingsSection {...subsection("really-early")}>
         <FoldBackgroundUpdatesRow />
       </SettingsSection>
