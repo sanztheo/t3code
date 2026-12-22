@@ -286,6 +286,7 @@ export interface EnvironmentThreadShell {
   /** Absent from rows built before issue linking; the server sends an empty list. */
   readonly issues?: ReadonlyArray<import("@t3tools/contracts/issue").ThreadIssueLink>;
   readonly ciRuns?: ReadonlyArray<import("@t3tools/contracts/ciRun").ThreadCiRun>;
+  readonly actions?: ReadonlyArray<import("@t3tools/contracts/threadAction").ThreadAction>;
   /**
    * Server-tracked visited watermark. `undefined` means the environment's
    * server predates visited tracking and clients should fall back to any
@@ -428,6 +429,7 @@ export function presentThreadShell(
         : null,
     issues: thread.issues ?? [],
     ...(thread.ciRuns === undefined ? {} : { ciRuns: thread.ciRuns }),
+    ...(thread.actions === undefined ? {} : { actions: thread.actions }),
     lineage: thread.lineage,
     forkedFrom: thread.forkedFrom,
     linkOrigin: thread.linkOrigin ?? null,

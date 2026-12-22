@@ -313,6 +313,7 @@ export type ProjectionSettlementCandidate = Pick<
   | "lineage"
   | "pullRequests"
   | "ciRuns"
+  | "actions"
   | "linkedPullRequest"
   | "branchPullRequest"
   | "createdAt"
@@ -2902,6 +2903,7 @@ export function threadShellFromProjection(
       : { branchPullRequest: projection.thread.branchPullRequest }),
     ...(projection.thread.issues === undefined ? {} : { issues: projection.thread.issues }),
     ...(projection.thread.ciRuns === undefined ? {} : { ciRuns: projection.thread.ciRuns }),
+    ...(projection.thread.actions === undefined ? {} : { actions: projection.thread.actions }),
     ...(projection.thread.activeOrderKey === undefined
       ? {}
       : { activeOrderKey: projection.thread.activeOrderKey }),
@@ -3226,6 +3228,7 @@ function shellFromState(input: {
       : { branchPullRequest: input.state.thread.branchPullRequest }),
     ...(input.state.thread.issues === undefined ? {} : { issues: input.state.thread.issues }),
     ...(input.state.thread.ciRuns === undefined ? {} : { ciRuns: input.state.thread.ciRuns }),
+    ...(input.state.thread.actions === undefined ? {} : { actions: input.state.thread.actions }),
     ...(input.state.thread.activeOrderKey === undefined
       ? {}
       : { activeOrderKey: input.state.thread.activeOrderKey }),
