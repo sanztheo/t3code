@@ -10,9 +10,7 @@ const pruneThreadActions = (actions: ReadonlyArray<ThreadAction>, nowMs: number)
   const endedAt = (action: ThreadAction) => Date.parse(action.endedAt ?? action.updatedAt);
   const kept = new Set(
     actions
-      .filter(
-        (action) => action.state !== "running" && nowMs - endedAt(action) < FINISHED_KEPT_MS,
-      )
+      .filter((action) => action.state !== "running" && nowMs - endedAt(action) < FINISHED_KEPT_MS)
       .toSorted(
         (left, right) =>
           // An ordinary command never pushes out a failure or what a tool announced.
@@ -43,7 +41,10 @@ const sameThreadAction = (left: ThreadAction, right: ThreadAction) =>
 /** Returns `current` itself when the changes leave every row as it was. */
 export const syncThreadActions = (
   current: ReadonlyArray<ThreadAction>,
-  changes: { readonly actions: ReadonlyArray<ThreadAction>; readonly removed: ReadonlyArray<string> },
+  changes: {
+    readonly actions: ReadonlyArray<ThreadAction>;
+    readonly removed: ReadonlyArray<string>;
+  },
   nowMs: number,
 ): ReadonlyArray<ThreadAction> => {
   const rows = new Map(current.map((action) => [action.id, action]));
