@@ -24,6 +24,7 @@ import { toastManager } from "../ui/toast";
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { Switch } from "../ui/switch";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
+import { ExplainQuestionSettings } from "./ExplainQuestionSettings";
 import { ScopedSwitch } from "./ScopedSwitch";
 import {
   SettingResetButton,
@@ -130,6 +131,7 @@ function LabsSettings() {
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
       </SettingsSection>
+      <ExplainQuestionSettings />
     </SettingsPageContainer>
   );
 }

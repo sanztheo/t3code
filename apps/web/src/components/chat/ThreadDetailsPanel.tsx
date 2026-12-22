@@ -30,6 +30,7 @@ import {
   ThreadDetailsUsage,
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
+import { ThreadDetailsDecisions } from "./ThreadDetailsDecisions";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
@@ -346,6 +347,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           tasks:
             visible.tasks && props.taskList ? (
               <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
+            ) : null,
+          decisions:
+            density === "full" && !props.draftId && visible.decisions ? (
+              <ThreadDetailsDecisions threadRef={activeThreadRef} cwd={props.gitCwd} />
             ) : null,
           usage: visible.usage ? (
             <ThreadDetailsUsage
