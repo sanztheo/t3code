@@ -1,14 +1,24 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { T, useGT } from "gt-react";
 import { PencilIcon } from "lucide-react";
+import { useState } from "react";
 
+import { useAssetUrls } from "~/assets/assetUrls";
+import { useTheme } from "~/hooks/useTheme";
+import { formatBytes } from "~/lib/formatBytes";
 import { cn } from "~/lib/utils";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { textDirection } from "~/textDirection";
+import { isFileAttachment, isImageAttachment } from "~/types";
 import ChatMarkdown from "../ChatMarkdown";
+import { AttachmentImage } from "../media/AttachmentImage";
 import { RelativeTime } from "../RelativeTime";
 import { CheckboxMark } from "../ui/checkbox";
 import { Dialog, DialogHeader, DialogPopup, DialogTitle } from "../ui/dialog";
 import { OptionRadio } from "./ComposerPendingUserInputPanel";
+import { ExpandedImageDialog } from "./ExpandedImageDialog";
+import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
+import { PierreEntryIcon } from "./PierreEntryIcon";
 import { type ThreadDecisionRow, ThreadDecisionSummary } from "./ThreadDecisionSummary";
 
 export function ThreadDecisionsDialog({
@@ -28,7 +38,8 @@ export function ThreadDecisionsDialog({
   const selected = rows.find((row) => row.key === selectedKey);
   return (
     <Dialog open={selected !== undefined} onOpenChange={(open) => !open && onSelect(null)}>
-      <DialogPopup className="h-[min(46rem,85dvh)] max-w-5xl overflow-hidden">
+      {/* Opaque whatever the glass setting: the chat showing through hurts reading long text. */}
+      <DialogPopup className="h-[min(46rem,85dvh)] max-w-5xl overflow-hidden [--glass-backdrop-filter:none] [--glass-opacity:100%]">
         <DialogHeader>
           <DialogTitle>
             <T>Decisions</T>
@@ -56,7 +67,13 @@ export function ThreadDecisionsDialog({
             ))}
           </ul>
           {selected ? (
-            <DecisionDetail key={selected.key} row={selected} threadRef={threadRef} cwd={cwd} />
+            <DecisionDetail
+              key={selected.key}
+              row={selected}
+              threadRef={threadRef}
+              cwd={cwd}
+              onClose={() => onSelect(null)}
+            />
           ) : null}
         </div>
       </DialogPopup>
@@ -68,10 +85,12 @@ function DecisionDetail({
   row,
   threadRef,
   cwd,
+  onClose,
 }: {
   readonly row: ThreadDecisionRow;
   readonly threadRef: ScopedThreadRef;
   readonly cwd: string | undefined;
+  readonly onClose: () => void;
 }) {
   const { question } = row;
   return (
@@ -90,21 +109,31 @@ function DecisionDetail({
       </header>
       <ChatMarkdown text={question.question} cwd={cwd} threadRef={threadRef} lineBreaks />
       <div className="mt-5 flex flex-col gap-2">
-        {row.wrote !== null ? (
+        {row.wrote !== null || row.attachments.length > 0 ? (
           <section className="rounded-lg border border-primary/50 bg-primary/8 px-3.5 py-3">
             <h4 className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <PencilIcon aria-hidden className="size-3.5" />
-              <T>You wrote</T>
+              {row.wrote !== null ? (
+                <>
+                  <PencilIcon aria-hidden className="size-3.5" />
+                  <T>You wrote</T>
+                </>
+              ) : (
+                <T>Attached files</T>
+              )}
             </h4>
-            <p className="text-sm whitespace-pre-wrap" dir={textDirection(row.wrote)}>
-              {row.wrote}
-            </p>
+            {row.wrote !== null ? (
+              <p className="text-sm whitespace-pre-wrap" dir={textDirection(row.wrote)}>
+                {row.wrote}
+              </p>
+            ) : null}
+            {row.attachments.length > 0 ? (
+              <DecisionAttachments
+                attachments={row.attachments}
+                threadRef={threadRef}
+                onClose={onClose}
+              />
+            ) : null}
           </section>
-        ) : null}
-        {row.attachments.length > 0 ? (
-          <p className="text-xs text-muted-foreground">
-            {row.attachments.map(({ name }) => name).join(", ")}
-          </p>
         ) : null}
         {question.options.map((option) => {
           const chosen = row.chosen.includes(option);
@@ -157,5 +186,76 @@ function DecisionDetail({
         })}
       </div>
     </article>
+  );
+}
+
+/** Images shown in place and enlarged on click; a file opens in the panel, behind this window. */
+function DecisionAttachments({
+  attachments,
+  threadRef,
+  onClose,
+}: {
+  readonly attachments: ThreadDecisionRow["attachments"];
+  readonly threadRef: ScopedThreadRef;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  const { resolvedTheme } = useTheme();
+  const [enlarged, setEnlarged] = useState<ExpandedImagePreview | null>(null);
+  const images = attachments.filter(isImageAttachment);
+  const urls = useAssetUrls(
+    threadRef.environmentId,
+    images.map(({ id }) => ({ _tag: "attachment" as const, attachmentId: id })),
+  );
+  const shown = images.map((image, index) => {
+    const previewUrl = urls[index];
+    return previewUrl ? { ...image, previewUrl } : image;
+  });
+  return (
+    <div className="mt-2 flex flex-wrap items-start gap-2">
+      {shown.map((image) => (
+        <button
+          key={image.id}
+          type="button"
+          aria-label={gt`Preview ${{ label: image.name }}`}
+          disabled={image.previewUrl === undefined}
+          onClick={() => setEnlarged(buildExpandedImagePreview(shown, image.id))}
+          className="min-h-12 max-w-full min-w-24 cursor-zoom-in overflow-hidden rounded-md border bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        >
+          {image.previewUrl === undefined ? null : (
+            <AttachmentImage
+              name={image.name}
+              mimeType={image.mimeType}
+              src={image.previewUrl}
+              alt={image.name}
+              className="mx-auto block max-h-40 max-w-full"
+            />
+          )}
+        </button>
+      ))}
+      {attachments.filter(isFileAttachment).map((file) => (
+        <button
+          key={file.id}
+          type="button"
+          aria-label={gt`Preview ${{ label: file.name }}`}
+          onClick={() => {
+            onClose();
+            useRightPanelStore.getState().openAttachment(threadRef, file);
+          }}
+          className="flex max-w-full cursor-pointer items-center gap-2 rounded-md border bg-background px-2.5 py-2 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <PierreEntryIcon pathValue={file.name} kind="file" theme={resolvedTheme} />
+          <span className="min-w-0 truncate" dir={textDirection(file.name)}>
+            {file.name}
+          </span>
+          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+            {formatBytes(file.sizeBytes)}
+          </span>
+        </button>
+      ))}
+      {enlarged ? (
+        <ExpandedImageDialog preview={enlarged} onClose={() => setEnlarged(null)} />
+      ) : null}
+    </div>
   );
 }
