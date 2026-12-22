@@ -146,14 +146,13 @@ const VERBS = new Map<
 
 /** Reads the whole lines of `text`. A line cut short, unknown or after the end changes nothing. */
 export function readAnnouncement(before: Announcement, text: string, nowMs: number): Announcement {
-  let said = before;
+  const said = { ...before };
   for (const line of text.slice(0, text.lastIndexOf("\n") + 1).split("\n")) {
     if (said.end !== null) break;
     const [, seconds, verb = "", rest = ""] = LINE.exec(line.replace(/\r/gu, " ").trimEnd()) ?? [];
     const at = Math.min(Number(seconds) * 1_000, nowMs);
     const change = VERBS.get(verb)?.(said, rest.trim(), at) ?? null;
-    if (change === null) continue;
-    said = { ...said, ...change, newsAt: Math.max(said.newsAt, at) };
+    if (change !== null) Object.assign(said, change, { newsAt: Math.max(said.newsAt, at) });
   }
   return said;
 }
