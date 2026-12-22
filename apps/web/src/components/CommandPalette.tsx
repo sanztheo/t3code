@@ -86,12 +86,14 @@ import {
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
+  WalletIcon,
   WorkflowIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
+import { SOLVA_USAGE_TITLE } from "./solvaUsage/solvaUsageTitle";
 import {
   useDeferredValue,
   useEffect,
@@ -2139,6 +2141,25 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/usage" });
     },
   });
+
+  if (
+    environments.some(
+      (environment) =>
+        environment.environmentId === primaryEnvironmentId &&
+        Boolean(environment.serverConfig?.settings.solvaUsageLink),
+    )
+  ) {
+    actionItems.push({
+      kind: "action",
+      value: "action:solva-usage",
+      searchTerms: [SOLVA_USAGE_TITLE, "balance", "credits", "cost", "spend", "providers"],
+      title: SOLVA_USAGE_TITLE,
+      icon: <WalletIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/solva-usage" });
+      },
+    });
+  }
 
   for (const direction of [1, -1] as const) {
     const title =

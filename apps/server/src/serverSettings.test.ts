@@ -1431,6 +1431,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }),
   );
 
+  it.effect("keeps the Solva usage link out of settings.json and of what clients receive", () =>
+    Effect.gen(function* () {
+      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      const serverConfig = yield* ServerConfig.ServerConfig;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const link = "https://usage.example/report#example-token";
+      const saved = yield* serverSettings.updateSettings({ solvaUsageLink: link });
+      assert.equal(saved.solvaUsageLink, link);
+      const { solvaUsageLink: shown } = ServerSettingsModule.redactServerSettingsForClient(saved, {
+        secretReferences: true,
+      });
+      assert.isNotEmpty(shown);
+      assert.notInclude(shown, "example");
+      assert.notInclude(yield* fileSystem.readFileString(serverConfig.settingsPath), "example");
+      const removed = yield* serverSettings.updateSettings({ solvaUsageLink: "" });
+      assert.equal(removed.solvaUsageLink, "");
+    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
+  );
+
   it.effect(
     "keeps MCP server secrets in the secret store for the environment and each project",
     () =>

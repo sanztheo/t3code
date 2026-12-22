@@ -28,6 +28,7 @@ const scopes = vi.hoisted(() => ({
   isBrowsePending: false,
   lookupRepository: vi.fn(),
   hasRemote: false,
+  solvaUsageLink: "",
   projects: [] as EnvironmentProject[],
   remoteProviders: [] as ServerProvider[],
   browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
@@ -47,6 +48,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.denied = deniedScope;
   scopes.sourceControl = sourceControl;
   scopes.hasRemote = false;
+  scopes.solvaUsageLink = "";
   scopes.projects = [];
   scopes.remoteProviders = [];
   scopes.browse.mockClear();
@@ -125,7 +127,10 @@ vi.mock("../state/environments", async (original) => ({
         entry: { target: { _tag: "PrimaryConnectionTarget" } },
         serverConfig: {
           environment: { platform: { os: "linux" }, capabilities: { projectCloneTracking: true } },
-          settings: { addProjectBaseDirectory: "/workspace/" },
+          settings: {
+            addProjectBaseDirectory: "/workspace/",
+            solvaUsageLink: scopes.solvaUsageLink,
+          },
           newProjectsRoot: "/workspace/",
           providers: [],
         },
@@ -350,4 +355,21 @@ it("starts a grouped project's thread on the checkout whose machine has a usable
 
   await vi.waitFor(() => expect(scopes.openDraft).toHaveBeenCalledOnce());
   expect(scopes.openDraft).toHaveBeenCalledWith(scopeProjectRef(usable.environmentId, usable.id));
+});
+
+it("offers Solva usage first once the local server has its link", async () => {
+  setup();
+  await using screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette());
+  await page.getByRole("combobox").fill("solva usage");
+  await expect.element(page.getByRole("option", { name: "Solva usage" })).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+
+  scopes.solvaUsageLink = "configured";
+  await screen.rerender(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette());
+  await page.getByRole("combobox").fill("solva usage");
+  await expect.element(page.getByRole("option").first()).toHaveTextContent("Solva usage");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/solva-usage"));
 });
