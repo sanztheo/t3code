@@ -46,8 +46,12 @@ const newestFirst = (
     .toReversed()
     .toSorted((left, right) => Date.parse(right.since) - Date.parse(left.since));
 
-const isRunning = (row: Row) =>
-  "run" in row ? isUnderWay(row.run) : row.node.action.state === "running";
+/** What runs in a row. A child can outlive its parent. */
+function runningIn(row: Row): Row | undefined {
+  if ("run" in row) return isUnderWay(row.run) ? row : undefined;
+  if (row.node.action.state === "running") return row;
+  return row.node.children.flatMap((node) => runningIn({ since: row.since, node }) ?? [])[0];
+}
 
 export function ActionsSection({
   environmentId,
@@ -91,7 +95,7 @@ export function ActionsSection({
   const rows = newestFirst(runs, actions);
 
   if (compact) {
-    const shown = rows.find(isRunning) ?? rows[0];
+    const shown = rows.flatMap((row) => runningIn(row) ?? [])[0] ?? rows[0];
     return (
       <ThreadDetailsSection
         headingId="thread-details-actions-heading"
