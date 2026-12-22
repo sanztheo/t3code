@@ -664,8 +664,7 @@ export function isNonShellThreadEvent(event: OrchestrationV2StoredEvent["event"]
       return event.payload.kind !== "root_turn" || event.payload.runId !== null;
     case "provider-turn.updated":
       return !reportsSpend(event);
-    case "plan.updated":
-      return event.payload.kind !== "proposed_plan";
+    // Every plan stays a shell event: a proposed plan is a status, a task list feeds `taskProgress`.
     default:
       return false;
   }
