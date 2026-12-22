@@ -312,6 +312,7 @@ export type ProjectionSettlementCandidate = Pick<
   | "worktreePath"
   | "lineage"
   | "pullRequests"
+  | "ciRuns"
   | "linkedPullRequest"
   | "branchPullRequest"
   | "createdAt"
@@ -1197,6 +1198,11 @@ export interface ProjectionStoreV2Shape {
     threadId?: ThreadId,
     options?: { readonly includeArchived?: boolean; readonly watchCandidatesOnly?: boolean },
   ) => Effect.Effect<ReadonlyArray<ProjectionThreadPullRequests>, ProjectionStoreV2Error>;
+  /** Open threads with a CI run still watched. */
+  readonly getThreadIdsWatchingCiRuns: Effect.Effect<
+    ReadonlyArray<ThreadId>,
+    ProjectionStoreV2Error
+  >;
   /** Titles of the given threads that exist, archived ones included. */
   readonly getThreadLinkMetadata: (
     threadIds: ReadonlyArray<ThreadId>,
@@ -2895,6 +2901,7 @@ export function threadShellFromProjection(
       ? {}
       : { branchPullRequest: projection.thread.branchPullRequest }),
     ...(projection.thread.issues === undefined ? {} : { issues: projection.thread.issues }),
+    ...(projection.thread.ciRuns === undefined ? {} : { ciRuns: projection.thread.ciRuns }),
     ...(projection.thread.activeOrderKey === undefined
       ? {}
       : { activeOrderKey: projection.thread.activeOrderKey }),
@@ -3218,6 +3225,7 @@ function shellFromState(input: {
       ? {}
       : { branchPullRequest: input.state.thread.branchPullRequest }),
     ...(input.state.thread.issues === undefined ? {} : { issues: input.state.thread.issues }),
+    ...(input.state.thread.ciRuns === undefined ? {} : { ciRuns: input.state.thread.ciRuns }),
     ...(input.state.thread.activeOrderKey === undefined
       ? {}
       : { activeOrderKey: input.state.thread.activeOrderKey }),
@@ -15140,6 +15148,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
       );
 
+    const getThreadIdsWatchingCiRuns: ProjectionStoreV2Shape["getThreadIdsWatchingCiRuns"] = sql<{
+      readonly thread_id: string;
+    }>`
+      SELECT thread_id FROM orchestration_v2_projection_threads
+      WHERE deleted_at IS NULL AND archived_at IS NULL
+        AND instr(payload_json, '"ciRuns":[{') > 0
+        AND instr(payload_json, '"watching":true') > 0
+    `.pipe(
+      Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))),
+      Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
+    );
+
     const getThreadWorktreePaths: ProjectionStoreV2Shape["getThreadWorktreePaths"] = (options) =>
       sql<{ readonly thread_id: string; readonly worktree_path: string }>`
         SELECT thread_id,
@@ -16532,6 +16552,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       findThread: readOnReader(findThread),
       getSettlementCandidates: readOnReader(getSettlementCandidates),
       getThreadsWithPullRequests: readOnReader(getThreadsWithPullRequests),
+      getThreadIdsWatchingCiRuns: getThreadIdsWatchingCiRuns.pipe(NodeSqliteClient.readOnly),
       getThreadTitles: readOnReader(getThreadTitles),
       getThreadLinkMetadata: readOnReader(getThreadLinkMetadata),
       getThreadWorktreePaths: readOnReader(getThreadWorktreePaths),
