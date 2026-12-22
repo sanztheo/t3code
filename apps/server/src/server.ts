@@ -275,6 +275,8 @@ import * as IdleCompactionService from "./orchestration-v2/IdleCompactionService
 import { OrchestratorV2 } from "./orchestration-v2/Orchestrator.ts";
 import * as BackgroundCompactionService from "./orchestration-v2/BackgroundCompactionService.ts";
 import * as ThreadPullRequestService from "./orchestration-v2/ThreadPullRequestService.ts";
+import * as ActionProcesses from "./actions/ActionProcesses.ts";
+import * as ActionWatchReactor from "./actions/ActionWatchReactor.ts";
 import * as ThreadActionService from "./actions/ThreadActionService.ts";
 import * as CiRunSource from "./ciRuns/CiRunSource.ts";
 import * as CiRunWatchReactor from "./ciRuns/CiRunWatchReactor.ts";
@@ -848,6 +850,16 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ).pipe(
     Layer.provide(CiRunWatchReactor.layer),
     Layer.provide(CiRunSource.layer),
+    Layer.provide(ProjectionStoreV2.layer),
+  ),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const service = yield* ActionWatchReactor.ActionWatchReactor;
+      yield* service.start();
+    }),
+  ).pipe(
+    Layer.provide(ActionWatchReactor.layer),
+    Layer.provide(ActionProcesses.layer.pipe(Layer.provide(ProcessRunner.layer))),
     Layer.provide(ProjectionStoreV2.layer),
   ),
   Layer.effectDiscard(

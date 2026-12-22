@@ -56,8 +56,16 @@ export type CommandOutputTarget = OrchestrationV2SubscribeCommandOutputInput;
 
 export interface CommandOutputHubShape {
   readonly append: (
-    input: CommandOutputTarget & { readonly chunk: string; readonly replace?: boolean | undefined },
+    input: CommandOutputTarget & {
+      readonly chunk: string;
+      readonly replace?: boolean | undefined;
+      readonly taskId?: string | undefined;
+    },
   ) => Effect.Effect<void>;
+  /** The provider's own task for each command that has one, as the command starts. */
+  readonly commandTasks: Stream.Stream<CommandOutputTarget & { readonly taskId: string }>;
+  /** When a running command last printed, or null. */
+  readonly lastOutputAt: (target: CommandOutputTarget) => Effect.Effect<number | null>;
   /** The chunks that name a CI run, as commands print them. */
   readonly ciRunOutput: Stream.Stream<CommandOutputTarget & { readonly chunk: string }>;
   /** Retains the tail briefly for settlements without output; otherwise rows use persisted output. */
@@ -125,6 +133,8 @@ export const make = Effect.gen(function* () {
   const finished = new Map<string, TerminalOutputScreenState>();
   const subscribers = new Map<string, Set<Subscriber>>();
   const ciRunOutput = yield* PubSub.sliding<CommandOutputTarget & { readonly chunk: string }>(64);
+  const commandTasks = yield* PubSub.sliding<CommandOutputTarget & { readonly taskId: string }>(256);
+  const outputTimes = new Map<string, number>();
   /** Ends of output that may hold only the start of a CI run's number. */
   const cutCiRuns = new Map<string, string>();
 
@@ -159,10 +169,12 @@ export const make = Effect.gen(function* () {
       { discard: true },
     );
 
-  const append: CommandOutputHubShape["append"] = ({ chunk, replace, ...target }) =>
-    Effect.suspend(() => {
-      if (chunk.length === 0) return Effect.void;
+  const append: CommandOutputHubShape["append"] = ({ chunk, replace, taskId, ...target }) =>
+    Effect.gen(function* () {
+      if (taskId !== undefined) yield* PubSub.publish(commandTasks, { ...target, taskId });
+      if (chunk.length === 0) return;
       const key = commandKey(target);
+      setBounded(outputTimes, key, yield* Clock.currentTimeMillis, MAX_LIVE_COMMANDS);
       const tail = appendTerminalOutputScreen(
         replace === true
           ? EMPTY_TERMINAL_OUTPUT_SCREEN
@@ -176,15 +188,15 @@ export const make = Effect.gen(function* () {
           subscriber.pendingAppend = "";
         }
       });
-      return publishCiRuns(target, key, chunk).pipe(
-        Effect.andThen(wakeAll(key, chunk, replace === true)),
-      );
+      yield* publishCiRuns(target, key, chunk);
+      yield* wakeAll(key, chunk, replace === true);
     });
 
   const finish: CommandOutputHubShape["finish"] = (target) =>
     Effect.sync(() => {
       const key = commandKey(target);
       cutCiRuns.delete(key);
+      outputTimes.delete(key);
       const tail = tails.get(key);
       if (tail === undefined) return;
       tails.delete(key);
@@ -356,6 +368,8 @@ export const make = Effect.gen(function* () {
   return CommandOutputHub.of({
     append,
     ciRunOutput: Stream.fromPubSub(ciRunOutput),
+    commandTasks: Stream.fromPubSub(commandTasks),
+    lastOutputAt: (target) => Effect.sync(() => outputTimes.get(commandKey(target)) ?? null),
     finish,
     subscribe,
     withLiveOutput,

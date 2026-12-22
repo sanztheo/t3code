@@ -259,6 +259,8 @@ export const ProviderAdapterEvent = Schema.Union([
     chunk: Schema.String,
     /** Replace any retained live tail before appending (e.g., cursor-zero shell recovery). */
     replace: Schema.optional(Schema.Boolean),
+    /** The provider's own task for the command, sent once with an empty chunk as it starts. */
+    taskId: Schema.optional(Schema.String),
   }),
   /** Unpersisted predicted next prompt for the run; empty `text` withdraws it. */
   Schema.Struct({
