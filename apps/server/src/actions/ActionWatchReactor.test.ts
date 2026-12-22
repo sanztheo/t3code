@@ -316,7 +316,8 @@ it.layer(layerTest)("ActionWatchReactor", (it) => {
         taskId: "task1",
       });
       const tool = yield* kit.run("task1", "./tool.sh > elsewhere.log 2>&1; true");
-      const first = only(yield* kit.pollUntil((found) => found.length > 0));
+      // The command may get its own row first, which the tool's then replaces.
+      const first = only(yield* kit.pollUntil((found) => found.some((row) => row.announced)));
       assert.include(first, { title: "Ship · web #12", announced: true, state: "running" });
 
       // Past the age at which a command gets a row of its own.

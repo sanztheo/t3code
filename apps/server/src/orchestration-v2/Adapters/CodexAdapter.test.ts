@@ -747,6 +747,7 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
     fileSystem: yield* FileSystem.FileSystem,
     idAllocator: yield* IdAllocator.IdAllocatorV2,
     serverConfig,
+    actionEnvironment: { T3CODE_ACTION: "/state/actions/action" },
     sampleUsage:
       options.sampleUsage ??
       (yield* CodexSampleUsage.CodexSampleUsage.pipe(
@@ -2051,6 +2052,10 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         ?.params as { readonly config?: Record<string, unknown> };
       const config = startParams?.config ?? {};
       assert.equal(config[T3_THREAD_ENV_KEY], `thread-${scenario}`);
+      assert.equal(
+        config["shell_environment_policy.set.T3CODE_ACTION"],
+        "/state/actions/action",
+      );
       // A gateway that only gets a browser server's package as an argument is another server.
       for (const name of ["envprobe", "gateway", "wrapped"])
         assert.equal(config[`mcp_servers.${name}.env.T3CODE_THREAD_ID`], `thread-${scenario}`);
