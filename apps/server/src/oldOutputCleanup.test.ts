@@ -10,11 +10,11 @@ import * as TestClock from "effect/testing/TestClock";
 
 import {
   makeDynamicToolItem,
-  makePersistenceLayers,
   makeThread,
   threadCreatedEvent,
   turnItemUpdatedEvent,
 } from "../testkit/PersistenceFixtures.ts";
+import { makePersistenceLayers } from "../testkit/PersistenceLayers.ts";
 import { makeOldOutputCleanup } from "./oldOutputCleanup.ts";
 import * as EventSink from "./orchestration-v2/EventSink.ts";
 import * as ProjectionMaintenance from "./orchestration-v2/ProjectionMaintenance.ts";
