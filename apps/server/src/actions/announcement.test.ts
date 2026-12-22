@@ -8,6 +8,7 @@ import {
   NOTHING_ANNOUNCED,
   readAnnouncement,
 } from "./announcement.ts";
+import { syncThreadActions } from "./threadActions.ts";
 
 const START = 1_790_000_000;
 const NOW_MS = (START + 3_600) * 1_000;
@@ -231,5 +232,38 @@ describe("the end of an action", () => {
     expect(isRelayedBy(first, next, { nested: true, processEnded: false })).toBe(false);
     expect(isRelayedBy(first, next, { nested: true, processEnded: true })).toBe(true);
     expect(isRelayedBy(read(file(at(1, "end ok"))), next, alive)).toBe(false);
+  });
+});
+
+describe("syncThreadActions", () => {
+  it("keeps ten ended rows of the last day, a command never pushing out a failure", () => {
+    const ended = (id: string, minute: number, row: Partial<ThreadAction> = {}): ThreadAction => ({
+      ...commandRow({
+        itemId: id,
+        title: null,
+        startedAt: START * 1_000,
+        newsAt: START * 1_000,
+        end: exited(0),
+        endedAt: (START + minute * 60) * 1_000,
+      }),
+      ...row,
+    });
+    const commands = Array.from({ length: 12 }, (_, index) => ended(`c${index}`, 10 + index));
+    const failed = ended("failed", 1, { state: "failed" });
+    const announced = ended("announced", 2, { announced: true });
+    const running = ended("running", 0, { state: "running", endedAt: null });
+    const kept = syncThreadActions(
+      [running, failed, announced],
+      { actions: commands, removed: [] },
+      NOW_MS,
+    );
+    expect(kept.map(({ id }) => id)).toEqual([
+      "running",
+      "failed",
+      "announced",
+      ...commands.slice(4).map(({ id }) => id),
+    ]);
+    const nextDay = NOW_MS + 24 * 60 * 60 * 1_000;
+    expect(syncThreadActions(kept, { actions: [], removed: [] }, nextDay)).toEqual([running]);
   });
 });
