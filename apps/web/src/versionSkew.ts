@@ -82,19 +82,11 @@ export function resolveVersionMismatch(
   };
 }
 
-export function serverUpdateVersion(appVersion: string = APP_VERSION): string {
-  return import.meta.env.VITE_ARBRE_SERVER_VERSION || appVersion;
-}
-
 export function resolveServerConfigVersionMismatch(
   serverConfig: Pick<ServerConfig, "environment"> | null | undefined,
   resolve: MessageResolver = mSource,
 ): VersionMismatch | null {
-  const target =
-    resolveServerSelfUpdateCapability(serverConfig) === "desktop-managed"
-      ? APP_VERSION
-      : serverUpdateVersion();
-  return resolveVersionMismatch(serverConfig?.environment.serverVersion, target, resolve);
+  return resolveVersionMismatch(serverConfig?.environment.serverVersion, APP_VERSION, resolve);
 }
 
 export function resolveServerSelfUpdateCapability(
