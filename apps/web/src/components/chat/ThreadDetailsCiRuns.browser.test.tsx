@@ -275,3 +275,59 @@ it("puts an action among the runs by age, its child under it, and opens on its s
     "Running: Merge queue",
   );
 });
+
+it("narrows the list to one state, and keeps that choice when its last row ends", async () => {
+  const id = ThreadId.make("filtered-actions");
+  const command = { ...action, announced: false, step: null, url: null };
+  const ended = { ...command, endedAt: "2026-01-01T00:03:00.000Z" };
+  const parent: ThreadAction = { ...ended, state: "stopped" };
+  const child: ThreadAction = { ...command, id: "bench", parentId: parent.id, title: "Bench" };
+  const others: ReadonlyArray<ThreadAction> = [
+    { ...ended, id: "backup", title: "Backup", state: "failed", exitCode: 3 },
+    { ...ended, id: "export", title: "Export", state: "finished", exitCode: 0 },
+  ];
+  const section = (run: ThreadCiRun, bench: ThreadAction) => (
+    <ActionsSection
+      environmentId={environmentId}
+      threadId={id}
+      runs={[run]}
+      actions={[parent, bench, ...others]}
+      compact={false}
+      onStopWatching={null}
+    />
+  );
+  await using screen = await render(section(running, child));
+  const chips = () =>
+    [...screen.getByRole("group", { name: "Actions" }).element().children].map(
+      (chip) => chip.textContent,
+    );
+  const names = () =>
+    [...document.querySelectorAll("[data-thread-details-action-list] > li")].map(
+      (row) => /^Running: ([a-z]+)/i.exec(row.textContent)?.[1],
+    );
+  expect(chips()).toEqual(["Actions 5", "Running 2", "Failed 1", "Finished 2"]);
+
+  const runningChip = screen.getByRole("button", { name: "Running 2" });
+  await runningChip.click();
+  await expect.element(runningChip).toHaveAttribute("aria-pressed", "true");
+  expect(names()).toEqual(["Bench", "Deploy"]);
+
+  await runningChip.click();
+  await expect
+    .element(screen.getByRole("button", { name: "Actions 5" }))
+    .toHaveAttribute("aria-pressed", "true");
+  expect(names()).toHaveLength(4);
+
+  await runningChip.click();
+  await screen.rerender(
+    section(
+      { ...running, status: "completed", conclusion: "success" },
+      { ...ended, id: child.id, parentId: child.parentId, title: child.title, state: "finished" },
+    ),
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Running 0" }))
+    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(screen.getByText("Nothing under these filters")).toBeVisible();
+  expect(chips()).toEqual(["Actions 5", "Running 0", "Failed 1", "Succeeded 1", "Finished 3"]);
+});
