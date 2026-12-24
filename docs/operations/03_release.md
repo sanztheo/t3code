@@ -22,6 +22,11 @@ before publication; a successful inference alone does not establish faithful Fre
 Keep the two provenance lines below the `Full changelog` boundary so builds can compare revisions
 while the updater shows only user notes.
 
+Remote servers take the same version from the same release, because an official server lacks the
+server half of the Arbre features. A server still on an official build looks for that version in
+the official releases and fails, so move it once by hand:
+`T3CODE_RELEASE_BASE_URL=https://github.com/sanztheo/t3code/releases/download t3 update <version> --yes`.
+
 ## Critical release invariants
 
 - **Server self-update ordering:** Connected servers update to the exact client version by downloading the GitHub Release CLI archive (or `npx t3@<version>`). Keep the release graph order strictly: `release` (CLI archives + `SHA256SUMS` + desktop installers) → `publish_cli` (`t3` npm launcher) → `deploy_web` (hosted channel alias). Never publish clients before the archives and npm launcher exist.
