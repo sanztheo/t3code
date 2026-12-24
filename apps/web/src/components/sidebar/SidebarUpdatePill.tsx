@@ -327,12 +327,8 @@ function SidebarUpdateControl() {
   const isDownloading = state?.status === "downloading";
   const localUpdateVersion =
     state && action !== "none" ? getDesktopUpdateDownloadedVersion(state) : null;
-  // A ready installer stays on the version the user confirmed. Only a download refreshes the feed.
-  const everything = useUpdateEverything(
-    localUpdateVersion,
-    undefined,
-    isConfirmingEverything && action === "download",
-  );
+  // npm only lists official builds, so servers move to the version this app found.
+  const everything = useUpdateEverything(localUpdateVersion);
   const checkProviderUpdates = useCheckProviderUpdates();
   const providerCheckFailed = useAtomValue(providerUpdateCheckFailedAtom);
   const runsEverything = everything.hasUpdates && !isDownloading;
