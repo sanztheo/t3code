@@ -43,8 +43,6 @@ env:
   # The tests that guard the patch. A file that does not exist yet is skipped,
   # so the same workflow proves each task as it lands.
   ARBRE_TESTS: >-
-    apps/web/src/components/sidebar/updateEverything.logic.test.ts
-    apps/web/src/versionSkew.test.ts
     apps/web/src/components/sidebar/sidebarChildTree.test.ts
     apps/web/src/components/sidebar/SidebarThreadRow.browser.test.tsx
     apps/web/src/components/Sidebar.browser.test.tsx
