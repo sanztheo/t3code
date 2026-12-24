@@ -1,5 +1,5 @@
 import type { OrchestrationV2PlanStep } from "@t3tools/contracts/orchestrationV2";
-import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon, ListIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon } from "lucide-react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { create } from "zustand";
 
@@ -8,6 +8,7 @@ import { cn } from "../../lib/utils";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { type TaskListPlan } from "../../session-logic";
 import { Button } from "../ui/button";
+import { ThreadDetailsFilterChips } from "./ThreadDetailsFilterChips";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 
 const STATUS_LABEL = {
@@ -153,35 +154,19 @@ export function ThreadDetailsTasks({
         )}
       </div>
       {expanded ? (
-        <div
-          role="group"
-          aria-labelledby="thread-details-tasks-heading"
-          data-thread-details-task-filters
-          className="flex gap-1 px-2.5 pb-1.5"
-        >
-          {(["all", ...FILTER_ORDER] as const).map((status) => {
-            const label = status === "all" ? gt`Tasks` : m(STATUS_LABEL[status]);
-            const pressed = filter === status;
-            return (
-              <Button
-                key={status}
-                variant="ghost-muted"
-                size="micro"
-                title={label}
-                aria-pressed={pressed}
-                data-pressed={pressed ? "" : undefined}
-                disabled={status !== "all" && !pressed && counts[status] === 0}
-                onClick={() => updateTasksView(plan.threadId, { filter: pressed ? "all" : status })}
-              >
-                {status === "all" ? <ListIcon /> : <StepIcon status={status} />}
-                <span className="sr-only">{label} </span>
-                <span className="tabular-nums">
-                  {status === "all" ? plan.steps.length : counts[status]}
-                </span>
-              </Button>
-            );
-          })}
-        </div>
+        <ThreadDetailsFilterChips
+          headingId="thread-details-tasks-heading"
+          allLabel={gt`Tasks`}
+          total={plan.steps.length}
+          chips={FILTER_ORDER.map((status) => ({
+            id: status,
+            label: m(STATUS_LABEL[status]),
+            count: counts[status],
+            icon: <StepIcon status={status} />,
+          }))}
+          filter={filter}
+          onFilterChange={(next) => updateTasksView(plan.threadId, { filter: next })}
+        />
       ) : null}
       <ul
         data-thread-details-task-list

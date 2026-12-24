@@ -93,12 +93,23 @@ export const ACTION_TONES = {
   },
 } satisfies Record<ActionTone, { icon: ReactNode; bar: string; label: string | Msg }>;
 
+/** What the list can be narrowed to. `finished` holds every end that has no chip of its own. */
+export const ACTION_GROUPS = [
+  "running",
+  "failed",
+  "warned",
+  "succeeded",
+  "finished",
+] as const satisfies ReadonlyArray<ActionTone>;
+export type ActionGroup = (typeof ACTION_GROUPS)[number];
+
 interface ActionsView {
   readonly collapsed: boolean;
   /** The key of the run or action shown open. */
   readonly openKey: string | null;
+  readonly filter: ActionGroup | "all";
 }
-const DEFAULT_VIEW: ActionsView = { collapsed: false, openKey: null };
+const DEFAULT_VIEW: ActionsView = { collapsed: false, openKey: null, filter: "all" };
 
 // Outlives the section, which unmounts when the card switches between inline and popover.
 const useActionsViewStore = create<{ readonly byThread: Readonly<Record<string, ActionsView>> }>()(
