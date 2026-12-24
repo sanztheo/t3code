@@ -18,7 +18,6 @@ import type { MessageResolver } from "~/i18n/messages";
 import {
   resolveServerSelfUpdateCapability,
   resolveVersionMismatch,
-  serverUpdateVersion,
   supportsDesktopAppUpdate,
 } from "~/versionSkew";
 import {
@@ -90,12 +89,11 @@ export function resolveFleetTargetVersion(
   appTarget: string,
   registryVersion: string | null,
 ): string {
-  const serverTarget = serverUpdateVersion(appTarget);
   return registryVersion !== null &&
-    cliReleaseChannelOf(registryVersion) === cliReleaseChannelOf(serverTarget) &&
-    compareSemverVersions(registryVersion, serverTarget) > 0
+    cliReleaseChannelOf(registryVersion) === cliReleaseChannelOf(appTarget) &&
+    compareSemverVersions(registryVersion, appTarget) > 0
     ? registryVersion
-    : serverTarget;
+    : appTarget;
 }
 
 /** Skip current and app-hosted servers; the latter update with the app and would relaunch mid-run.

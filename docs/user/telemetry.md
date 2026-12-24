@@ -86,8 +86,8 @@ Builds from before the three levels ignore the saved setting. Use `T3CODE_TELEME
 ## Arbre builds
 
 The macOS Arbre package turns off T3 usage events, agent feedback delivery, relay tracing and
-OpenTelemetry export in the app, its bundled server and the web client it serves. The package
-applies this at launch, including from Finder. Its sign-in screens disable Clerk SDK telemetry.
+OpenTelemetry export in the app, its bundled server and the web client it serves. The Arbre server
+for Linux does the same. The package applies this at launch, including from Finder. Its sign-in screens disable Clerk SDK telemetry.
 Sign-in, updates and user-requested connections still use their normal network services.
 
 ## Separate diagnostics

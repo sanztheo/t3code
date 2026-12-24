@@ -1,9 +1,7 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { describe, expect, it, vi } from "vite-plus/test";
-
-import { resolveServerConfigVersionMismatch } from "~/versionSkew";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   collectChannelSwitchTargets,
@@ -68,26 +66,6 @@ function withoutDesktopControl(base: UpdateEverythingMachine): UpdateEverythingM
 }
 
 describe("resolveFleetTargetVersion", () => {
-  it("uses the published CLI nightly for services even when a newer Mac build is ready", () => {
-    const cli = "0.1.18-nightly.20261220.6517";
-    const mac = "0.1.18-nightly.20261221.130";
-    const service = machine("remote", "0.1.18-nightly.20261219.6465", "boot-service");
-    vi.stubEnv("VITE_ARBRE_SERVER_VERSION", cli);
-    try {
-      const target = resolveFleetTargetVersion(mac, null);
-      expect(collectServerUpdateTargets([service], target).targets[0]?.targetVersion).toBe(cli);
-      expect(resolveServerConfigVersionMismatch(service.serverConfig)?.clientVersion).toBe(cli);
-      expect(resolveFleetTargetVersion(mac, "0.1.18-nightly.20261221.6530")).toBe(
-        "0.1.18-nightly.20261221.6530",
-      );
-      expect(
-        collectServerUpdateTargets([machine("current", cli, "boot-service")], target).targets,
-      ).toEqual([]);
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-
   it("moves servers to a newer release on this app's track only", () => {
     const offered = "0.1.14-nightly.20261201.5550";
     expect(resolveFleetTargetVersion(offered, "0.1.14-nightly.20261201.5564")).toBe(
