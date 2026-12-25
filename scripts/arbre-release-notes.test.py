@@ -21,8 +21,31 @@ class ReleaseNotesTest(unittest.TestCase):
                 [("new", "fix(web): show totals")],
             )
 
+    def test_leaving_out_every_change_is_not_reported_as_no_change(self):
+        self.assertEqual(notes.translated_highlights('["", ""]', 2), notes.UNTRANSLATED)
+
+    def test_visible_changes_come_before_the_server_fixes_build_179_offered(self):
+        selected = notes.select_changes([
+            *(f"fix(server): repair {index}" for index in range(20)),
+            "fix(desktop): copying an image on Wayland no longer makes later pastes stale (#64792)",
+            "fix(web): typing no longer stutters while unsent drafts hold screenshots (#65463)",
+        ])
+        self.assertEqual(
+            selected[0], "fix(web): typing no longer stutters while unsent drafts hold screenshots (#65463)"
+        )
+        self.assertFalse(any("Wayland" in subject for subject in selected))
+
+    def test_server_fixes_show_only_without_a_visible_change(self):
+        server = ["fix(server): repair 1", "fix(server): repair 2"]
+        visible = ["feat(server): add an agent", "fix(web): a", "fix(clients,server): b"]
+        self.assertEqual(notes.select_changes(server + visible), visible)
+        self.assertEqual(notes.select_changes(server), server)
+
+    def test_publishes_at_most_seven_of_the_translated_sources(self):
+        lines = [f"Le fil numéro {index} reste ouvert." for index in range(notes.MAX_SOURCES)]
+        self.assertEqual(len(notes.format_highlights(lines, notes.MAX_SOURCES).splitlines()), 7)
+
     def test_internal_changes_can_be_omitted_without_losing_desktop_notes(self):
-        self.assertEqual(notes.format_highlights(["", ""], 2), notes.NO_CHANGES)
         self.assertEqual(
             notes.format_highlights(["", "Le fil reste ouvert.", ""], 3),
             "- Le fil reste ouvert.",
@@ -120,7 +143,7 @@ class ReleaseNotesTest(unittest.TestCase):
         changes = [f"fix(web): correction {index}" for index in range(10)]
         changes += ["feat(web): download files", changes[0]]
         selected = notes.select_changes(changes)
-        self.assertEqual(len(selected), 7)
+        self.assertEqual(len(selected), notes.MAX_SOURCES)
         self.assertEqual(selected[0], "feat(web): download files")
         self.assertEqual(len(selected), len(set(selected)))
 
