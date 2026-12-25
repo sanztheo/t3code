@@ -14,6 +14,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 
 import * as ProcessRunner from "../processRunner.ts";
 import * as Azure from "./azure.ts";
@@ -44,6 +45,11 @@ export class SolvaServers extends Context.Service<
 >()("t3/solvaServers/SolvaServers") {}
 
 const KEPT_FOR = 20 * SECOND;
+/** Under a minute, so that the page's own refresh every minute always counts again. */
+const COUNTED_FOR = 45 * SECOND;
+
+const CallCount = Schema.fromJsonString(Schema.Int);
+const CallsByServer = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Int));
 
 const hostReading = <A>({ host }: HostReader, { readAt, failure }: Reading<A>) => ({
   host,
@@ -51,10 +57,16 @@ const hostReading = <A>({ host }: HostReader, { readAt, failure }: Reading<A>) =
   failure,
 });
 
-const named = (server: HostServer, catalogue: Catalogue.Catalogue) => {
+const named = (
+  server: HostServer,
+  catalogue: Catalogue.Catalogue,
+  callsByServer: typeof CallsByServer.Type | null,
+) => {
   const line = Catalogue.lineOf(catalogue, server);
+  const calls = callsByServer?.[server.name];
   return {
     ...server,
+    ...(calls === undefined ? {} : { calls }),
     rank: line?.rank ?? Number.MAX_SAFE_INTEGER,
     group: line?.group.name ?? null,
     role: line?.role ?? null,
@@ -73,36 +85,49 @@ const make = Effect.gen(function* () {
   const railway = yield* Railway.make;
   const hosts = [azure.reader, railway];
 
-  let countCalls: ReadonlyArray<string> = [];
-  const calls = yield* keep(
-    Effect.gen(function* () {
-      const [command = "", ...args] = countCalls;
-      const { code, stdout } = yield* processes.run({ command, args, timeout: "15 seconds" });
-      const count = stdout.trim();
-      if (code !== 0 || !/^\d+$/.test(count)) return null;
-      return Number(count);
-    }).pipe(Effect.orElseSucceed(() => null)),
-  );
+  /** What a command of this computer's list prints, as long as it is recent. */
+  const counter = Effect.fnUntraced(function* <A>(output: Schema.Codec<A, string>) {
+    let line: ReadonlyArray<string> = [];
+    const kept = yield* keep(
+      Effect.gen(function* () {
+        const [command = "", ...args] = line;
+        const { code, stdout } = yield* processes.run({ command, args, timeout: "15 seconds" });
+        return code === 0 ? yield* Schema.decodeEffect(output)(stdout) : null;
+      }).pipe(Effect.orElseSucceed(() => null)),
+    );
+    return {
+      start: (command: ReadonlyArray<string> = []) => {
+        line = command;
+        return line.length === 0
+          ? Effect.void
+          : Effect.forkChild(kept.read(COUNTED_FOR), { startImmediately: true });
+      },
+      recent: (now: number) => {
+        const { value, readAt } = kept.last();
+        return line.length > 0 && readAt !== null && now - readAt < 2 * MINUTE ? value : null;
+      },
+    };
+  });
+  const calls = yield* counter(CallCount);
+  const callsByServer = yield* counter(CallsByServer);
 
   const read = Effect.fn("SolvaServers.read")(function* ({ fresh }: SolvaServersReadInput) {
     const catalogue = yield* readCatalogue();
-    countCalls = catalogue.activeCalls?.command ?? [];
-    if (countCalls.length > 0)
-      yield* Effect.forkChild(calls.read(MINUTE), { startImmediately: true });
+    yield* calls.start(catalogue.activeCalls?.command);
+    yield* callsByServer.start(catalogue.activeCalls?.byServer);
     const readings = yield* Effect.forEach(
       hosts,
       (host) =>
         host.servers.read(fresh ? 0 : KEPT_FOR).pipe(Effect.map((reading) => ({ host, reading }))),
       { concurrency: "unbounded" },
     );
-    const counted = calls.last();
     const now = yield* Clock.currentTimeMillis;
     return {
       hosts: readings.map(({ host, reading }) => hostReading(host, reading)),
       groups: (catalogue.groups ?? []).map(({ name, collapsed = false }) => ({ name, collapsed })),
       servers: readings
         .flatMap(({ reading }) => reading.value?.servers ?? [])
-        .map((server) => named(server, catalogue))
+        .map((server) => named(server, catalogue, callsByServer.recent(now)))
         .toSorted(
           (left, right) =>
             left.rank - right.rank ||
@@ -110,10 +135,7 @@ const make = Effect.gen(function* () {
             left.name.localeCompare(right.name, undefined, { numeric: true }),
         ),
       spending: readings.flatMap(({ reading }) => reading.value?.spending ?? [])[0] ?? null,
-      activeCalls:
-        countCalls.length > 0 && counted.readAt !== null && now - counted.readAt < 2 * MINUTE
-          ? counted.value
-          : null,
+      activeCalls: calls.recent(now),
     };
   });
 
