@@ -56,6 +56,7 @@ const makeReport = (railway: Partial<SolvaHostReading> = {}): SolvaServersReport
       group: "Voice",
       role: "Voice agent",
       takesCalls: true,
+      calls: 2,
       cores: 8,
       memoryGb: 32,
       cpu: 6.8,
@@ -129,7 +130,7 @@ it("lists the servers by group, opens one from anywhere on its row, and comes ba
   expect(rowNames("Shop")).toEqual(["shop-api", "shop-db"]);
   expect(rowNames("Other servers")).toEqual(["stray-1"]);
   const voice = page.getByRole("table", { name: "Voice" }).getByRole("row", { name: /voice-1/ });
-  await expect.element(voice).toMatchTextContent(/Busy.*85%/);
+  await expect.element(voice).toMatchTextContent(/2 calls.*Voice agent.*Busy.*85%/);
 
   await voice.getByText(/1\.20/).click();
   expect(screen.router!.state.location.search).toEqual({ server: "voice-1" });

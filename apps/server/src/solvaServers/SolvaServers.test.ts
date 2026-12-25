@@ -39,6 +39,7 @@ const makeWorld = () => ({
   services: [] as unknown[],
   deployments: [] as unknown[],
   volumes: [] as unknown[],
+  calls: "",
   urls: [] as string[],
 });
 type World = ReturnType<typeof makeWorld>;
@@ -205,6 +206,7 @@ const withServers = <A, E>(
             }),
           );
         }
+        if (command === "calls") return ran(world.calls);
         return world.railwaySignedOut
           ? ran(`Unauthorized. Please login with railway login ${TOKEN}`, 1)
           : ran(JSON.stringify({ data: railwayAnswer(world, stdin) }));
@@ -355,6 +357,33 @@ it.effect("says which version runs while the next one is delivered", () => {
       const updating = yield* servers.read({ fresh: true });
       expect(updating.servers[0]).toMatchObject({ state: "updating", version: { commit: COMMIT } });
     }),
+  );
+});
+
+it.effect("shows the calls of each server it can count, and none when the count breaks", () => {
+  const world = makeWorld();
+  world.machines.push({ name: "voice-2", power: "running", cpu: [] });
+  world.calls = '{"voice-1": 0}\n';
+  return withServers(
+    world,
+    (servers) =>
+      Effect.gen(function* () {
+        const counts = Effect.map(servers.read({ fresh: true }), (report) =>
+          report.servers.map(({ name, calls }) => [name, calls]),
+        );
+        expect(yield* counts).toEqual([
+          ["voice-1", 0],
+          ["voice-2", undefined],
+        ]);
+
+        world.calls = "signed out";
+        yield* TestClock.adjust("1 minute");
+        expect(yield* counts).toEqual([
+          ["voice-1", undefined],
+          ["voice-2", undefined],
+        ]);
+      }),
+    { activeCalls: { command: ["other"], byServer: ["calls"] } },
   );
 });
 

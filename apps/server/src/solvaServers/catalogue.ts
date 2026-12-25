@@ -23,7 +23,14 @@ const Catalogue = Schema.Struct({
       }),
     ),
   ),
-  activeCalls: Schema.optionalKey(Schema.Struct({ command: Schema.NonEmptyArray(Schema.String) })),
+  activeCalls: Schema.optionalKey(
+    Schema.Struct({
+      /** Prints how many phone calls are under way. */
+      command: Schema.NonEmptyArray(Schema.String),
+      /** Prints the same per server, as a JSON object of server names and counts. */
+      byServer: Schema.optionalKey(Schema.NonEmptyArray(Schema.String)),
+    }),
+  ),
 });
 export type Catalogue = typeof Catalogue.Type;
 
