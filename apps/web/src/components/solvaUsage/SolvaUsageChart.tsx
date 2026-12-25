@@ -5,7 +5,6 @@ import { type PointerEvent, type ReactNode, useState } from "react";
 import { cn } from "~/lib/utils";
 
 import {
-  areaPath,
   curvePath,
   niceScale,
   smoothCurve,
@@ -17,20 +16,51 @@ import {
 export interface SolvaChartSeries {
   readonly id: string;
   readonly color: string;
-  readonly values: readonly number[];
+  /** Null where nothing was read: the curve stops there. */
+  readonly values: readonly (number | null)[];
+}
+
+/** The line and the area under it, in one piece per run of values without a gap. */
+function curvePaths(values: SolvaChartSeries["values"], max: number) {
+  const step = VIEW_WIDTH / Math.max(1, values.length - 1);
+  let line = "";
+  let area = "";
+  let run: { x: number; y: number }[] = [];
+  const end = () => {
+    const first = run[0];
+    const last = run.at(-1);
+    if (first === undefined || last === undefined) return;
+    const piece = first === last ? `M${first.x},${first.y} h0.01` : curvePath(smoothCurve(run));
+    line += piece;
+    area += `${piece} L${last.x},${VIEW_HEIGHT} L${first.x},${VIEW_HEIGHT} Z`;
+    run = [];
+  };
+  values.forEach((value, index) => {
+    if (value === null) end();
+    else run.push({ x: index * step, y: valueToY(value, max) });
+  });
+  end();
+  return { line, area };
 }
 
 /** One curve per series. `axis` adds graduations; without it the plot is only as high as its peak. */
 export function SolvaUsageChart({
   series,
   axis,
+  axisClassName,
   label,
   className,
   onHoverChange,
   renderTooltip,
 }: {
   readonly series: readonly SolvaChartSeries[];
-  readonly axis?: { readonly count: number; readonly format: (value: number) => string };
+  readonly axis?: {
+    readonly count: number;
+    readonly format: (value: number) => string;
+    /** The top of the plot, for a share or a size that has one. */
+    readonly max?: number;
+  };
+  readonly axisClassName?: string;
   readonly label: string;
   readonly className?: string;
   readonly onHoverChange?: (index: number | null) => void;
@@ -38,8 +68,19 @@ export function SolvaUsageChart({
 }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const count = series[0]?.values.length ?? 0;
-  const peak = Math.max(0, ...series.flatMap((entry) => entry.values));
-  const scale = axis ? niceScale(peak, axis.count, 0.01) : { max: peak, ticks: [0] };
+  const peak = Math.max(0, ...series.flatMap((entry) => entry.values.map((value) => value ?? 0)));
+  const scale =
+    axis === undefined
+      ? { max: peak, ticks: [0] }
+      : axis.max === undefined
+        ? niceScale(peak, axis.count, 0.01)
+        : {
+            max: axis.max,
+            ticks: Array.from(
+              { length: axis.count + 1 },
+              (_, index) => ((axis.max ?? 0) * index) / axis.count,
+            ),
+          };
   const top = (value: number) => `${(valueToY(value, scale.max) / VIEW_HEIGHT) * 100}%`;
 
   const hover = (index: number | null) => {
@@ -71,14 +112,7 @@ export function SolvaUsageChart({
         />
       ))}
       {series.map((entry) => {
-        const line = curvePath(
-          smoothCurve(
-            entry.values.map((value, index) => ({
-              x: (index * VIEW_WIDTH) / Math.max(1, count - 1),
-              y: valueToY(value, scale.max),
-            })),
-          ),
-        );
+        const { line, area } = curvePaths(entry.values, scale.max);
         return (
           <svg
             key={entry.id}
@@ -87,12 +121,13 @@ export function SolvaUsageChart({
             preserveAspectRatio="none"
             className="absolute inset-0 size-full overflow-visible"
           >
-            <path d={areaPath(line)} fill={entry.color} fillOpacity={0.12} />
+            <path d={area} fill={entry.color} fillOpacity={0.12} />
             <path
               d={line}
               fill="none"
               stroke={entry.color}
               strokeWidth={2}
+              strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />
           </svg>
@@ -124,7 +159,7 @@ export function SolvaUsageChart({
   return (
     <div className={cn("flex gap-2", className)}>
       {axis ? (
-        <div aria-hidden className="relative w-11 shrink-0">
+        <div aria-hidden className={cn("relative w-11 shrink-0", axisClassName)}>
           {scale.ticks.map((tick) => (
             <span
               key={tick}
