@@ -357,7 +357,7 @@ it("starts a grouped project's thread on the checkout whose machine has a usable
   expect(scopes.openDraft).toHaveBeenCalledWith(scopeProjectRef(usable.environmentId, usable.id));
 });
 
-it("offers Solva usage first once the local server has its link", async () => {
+it("offers the Solva pages first once the local server has its link", async () => {
   setup();
   await using screen = await render(<CommandPalette>{null}</CommandPalette>);
   await act(() => openCommandPalette());
@@ -372,4 +372,10 @@ it("offers Solva usage first once the local server has its link", async () => {
   await expect.element(page.getByRole("option").first()).toHaveTextContent("Solva usage");
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/solva-usage"));
+
+  await act(() => openCommandPalette());
+  await page.getByRole("combobox").fill("solva server");
+  await expect.element(page.getByRole("option").first()).toHaveTextContent("Solva Server");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/solva-server"));
 });
