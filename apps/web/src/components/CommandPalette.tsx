@@ -84,6 +84,7 @@ import {
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
+  ServerIcon,
   SettingsIcon,
   MonitorIcon,
   PinIcon,
@@ -99,6 +100,7 @@ import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
+import { SOLVA_SERVERS_TITLE } from "./solvaServers/solvaServersTitle";
 import { SOLVA_USAGE_TITLE } from "./solvaUsage/solvaUsageTitle";
 import {
   useDeferredValue,
@@ -2096,6 +2098,16 @@ function OpenCommandPaletteDialog(props: {
       icon: <WalletIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/solva-usage" });
+      },
+    });
+    actionItems.push({
+      kind: "action",
+      value: "action:solva-server",
+      searchTerms: [SOLVA_SERVERS_TITLE, "azure", "railway", "database", "machines", "outage"],
+      title: SOLVA_SERVERS_TITLE,
+      icon: <ServerIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/solva-server" });
       },
     });
   }
