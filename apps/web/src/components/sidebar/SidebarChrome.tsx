@@ -2,8 +2,9 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
-  SettingsIcon,
   GiftIcon,
+  ServerIcon,
+  SettingsIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
@@ -23,6 +24,7 @@ import {
 import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { useWrappedUnopened } from "../../state/wrappedNotice";
+import { solvaServersAvailableAtom } from "../../state/solvaServers";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 import { T3Wordmark } from "../T3Wordmark";
@@ -45,6 +47,7 @@ import {
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
+import { SOLVA_SERVERS_TITLE } from "../solvaServers/solvaServersTitle";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
@@ -255,6 +258,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const isWrappedUnopened = useWrappedUnopened();
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
+  const solvaServersAvailable = useAtomValue(solvaServersAvailableAtom);
   const [hiddenEntries] = useHiddenNavigationEntries();
   const closeMobileSidebar = () => {
     if (isMobile) {
@@ -287,6 +291,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const handleWrappedClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/wrapped" });
+  };
+
+  const handleSolvaServersClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/solva-server" });
   };
 
   const handleBackClick = () => {
@@ -359,6 +368,13 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Wrapped 2026`}
             onClick={handleWrappedClick}
           />
+          {solvaServersAvailable ? (
+            <SidebarUtilityItem
+              icon={<ServerIcon />}
+              label={SOLVA_SERVERS_TITLE}
+              onClick={handleSolvaServersClick}
+            />
+          ) : null}
         </>
       )}
       <SidebarThreadUndoNotice />
