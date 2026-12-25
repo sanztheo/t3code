@@ -67,6 +67,8 @@ export const SolvaServer = Schema.Struct({
   runs: Schema.Boolean,
   /** Phone calls can land on it. */
   takesCalls: Schema.Boolean,
+  /** Phone calls under way on it; absent when nothing counts them. */
+  calls: Schema.optionalKey(Schema.Int),
   state: SolvaServerState,
   /** Why it is down or unknown, in the host's words. */
   stateDetail: Schema.NullOr(Schema.String),
