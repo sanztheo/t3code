@@ -78,6 +78,7 @@
     "./server": "./src/server.ts",
     "./settings": "./src/settings.ts",
     "./settingsSecretValue": "./src/settingsSecretValue.ts",
+    "./solvaServers": "./src/solvaServers.ts",
     "./solvaUsage": "./src/solvaUsage.ts",
     "./sourceControl": "./src/sourceControl.ts",
     "./speech": "./src/speech.ts",

@@ -21,6 +21,7 @@ import { Route as ProjectsProjectKeyRouteImport } from './routes/projects.$proje
 import { Route as ChatWorkflowsRouteImport } from './routes/_chat.workflows'
 import { Route as ChatUsageRouteImport } from './routes/_chat.usage'
 import { Route as ChatSolvaUsageRouteImport } from './routes/_chat.solva-usage'
+import { Route as ChatSolvaServerRouteImport } from './routes/_chat.solva-server'
 import { Route as ChatSettingsRouteImport } from './routes/_chat.settings'
 import { Route as ChatPullRequestsRouteImport } from './routes/_chat.pull-requests'
 import { Route as ChatNewRouteImport } from './routes/_chat.new'
@@ -115,6 +116,11 @@ const ChatUsageRoute = ChatUsageRouteImport.update({
 const ChatSolvaUsageRoute = ChatSolvaUsageRouteImport.update({
   id: '/solva-usage',
   path: '/solva-usage',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatSolvaServerRoute = ChatSolvaServerRouteImport.update({
+  id: '/solva-server',
+  path: '/solva-server',
   getParentRoute: () => ChatRoute,
 } as any)
 const ChatSettingsRoute = ChatSettingsRouteImport.update({
@@ -319,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/new': typeof ChatNewRoute
   '/pull-requests': typeof ChatPullRequestsRoute
   '/settings': typeof ChatSettingsRouteWithChildren
+  '/solva-server': typeof ChatSolvaServerRoute
   '/solva-usage': typeof ChatSolvaUsageRoute
   '/usage': typeof ChatUsageRoute
   '/workflows': typeof ChatWorkflowsRoute
@@ -367,6 +374,7 @@ export interface FileRoutesByTo {
   '/new': typeof ChatNewRoute
   '/pull-requests': typeof ChatPullRequestsRoute
   '/settings': typeof ChatSettingsRouteWithChildren
+  '/solva-server': typeof ChatSolvaServerRoute
   '/solva-usage': typeof ChatSolvaUsageRoute
   '/usage': typeof ChatUsageRoute
   '/workflows': typeof ChatWorkflowsRoute
@@ -418,6 +426,7 @@ export interface FileRoutesById {
   '/_chat/new': typeof ChatNewRoute
   '/_chat/pull-requests': typeof ChatPullRequestsRoute
   '/_chat/settings': typeof ChatSettingsRouteWithChildren
+  '/_chat/solva-server': typeof ChatSolvaServerRoute
   '/_chat/solva-usage': typeof ChatSolvaUsageRoute
   '/_chat/usage': typeof ChatUsageRoute
   '/_chat/workflows': typeof ChatWorkflowsRoute
@@ -470,6 +479,7 @@ export interface FileRouteTypes {
     | '/new'
     | '/pull-requests'
     | '/settings'
+    | '/solva-server'
     | '/solva-usage'
     | '/usage'
     | '/workflows'
@@ -518,6 +528,7 @@ export interface FileRouteTypes {
     | '/new'
     | '/pull-requests'
     | '/settings'
+    | '/solva-server'
     | '/solva-usage'
     | '/usage'
     | '/workflows'
@@ -568,6 +579,7 @@ export interface FileRouteTypes {
     | '/_chat/new'
     | '/_chat/pull-requests'
     | '/_chat/settings'
+    | '/_chat/solva-server'
     | '/_chat/solva-usage'
     | '/_chat/usage'
     | '/_chat/workflows'
@@ -703,6 +715,13 @@ declare module '@tanstack/react-router' {
       path: '/solva-usage'
       fullPath: '/solva-usage'
       preLoaderRoute: typeof ChatSolvaUsageRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/_chat/solva-server': {
+      id: '/_chat/solva-server'
+      path: '/solva-server'
+      fullPath: '/solva-server'
+      preLoaderRoute: typeof ChatSolvaServerRouteImport
       parentRoute: typeof ChatRoute
     }
     '/_chat/settings': {
@@ -1031,6 +1050,7 @@ interface ChatRouteChildren {
   ChatNewRoute: typeof ChatNewRoute
   ChatPullRequestsRoute: typeof ChatPullRequestsRoute
   ChatSettingsRoute: typeof ChatSettingsRouteWithChildren
+  ChatSolvaServerRoute: typeof ChatSolvaServerRoute
   ChatSolvaUsageRoute: typeof ChatSolvaUsageRoute
   ChatUsageRoute: typeof ChatUsageRoute
   ChatWorkflowsRoute: typeof ChatWorkflowsRoute
@@ -1045,6 +1065,7 @@ const ChatRouteChildren: ChatRouteChildren = {
   ChatNewRoute: ChatNewRoute,
   ChatPullRequestsRoute: ChatPullRequestsRoute,
   ChatSettingsRoute: ChatSettingsRouteWithChildren,
+  ChatSolvaServerRoute: ChatSolvaServerRoute,
   ChatSolvaUsageRoute: ChatSolvaUsageRoute,
   ChatUsageRoute: ChatUsageRoute,
   ChatWorkflowsRoute: ChatWorkflowsRoute,
