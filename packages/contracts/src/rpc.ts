@@ -33,6 +33,15 @@ import {
   ThreadContextBreakdownError,
   ThreadContextBreakdownInput,
 } from "./threadContext.ts";
+import {
+  SolvaServerActivity,
+  SolvaServerCosts,
+  SolvaServerDetail,
+  SolvaServerDetailInput,
+  SolvaServersError,
+  SolvaServersReadInput,
+  SolvaServersReport,
+} from "./solvaServers.ts";
 import { SolvaUsageError, SolvaUsageReadInput, SolvaUsageReport } from "./solvaUsage.ts";
 import { ThreadDecisions, ThreadDecisionsError, ThreadDecisionsInput } from "./threadDecisions.ts";
 import {
@@ -735,6 +744,10 @@ export const WS_METHODS = {
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
   solvaUsageRead: "solvaUsage.read",
+  solvaServersRead: "solvaServers.read",
+  solvaServersDetail: "solvaServers.detail",
+  solvaServersCosts: "solvaServers.costs",
+  solvaServersActivity: "solvaServers.activity",
   serverGetConversationUsage: "server.getConversationUsage",
   serverRefreshUsageRates: "server.refreshUsageRates",
   serverGetWrappedHistory: "server.getWrappedHistory",
@@ -1403,6 +1416,30 @@ const WsSolvaUsageReadRpc = Rpc.make(WS_METHODS.solvaUsageRead, {
   payload: SolvaUsageReadInput,
   success: SolvaUsageReport,
   error: Schema.Union([SolvaUsageError, EnvironmentAuthorizationError]),
+});
+
+const WsSolvaServersReadRpc = Rpc.make(WS_METHODS.solvaServersRead, {
+  payload: SolvaServersReadInput,
+  success: SolvaServersReport,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsSolvaServersDetailRpc = Rpc.make(WS_METHODS.solvaServersDetail, {
+  payload: SolvaServerDetailInput,
+  success: SolvaServerDetail,
+  error: Schema.Union([SolvaServersError, EnvironmentAuthorizationError]),
+});
+
+const WsSolvaServersCostsRpc = Rpc.make(WS_METHODS.solvaServersCosts, {
+  payload: SolvaServersReadInput,
+  success: SolvaServerCosts,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsSolvaServersActivityRpc = Rpc.make(WS_METHODS.solvaServersActivity, {
+  payload: SolvaServersReadInput,
+  success: SolvaServerActivity,
+  error: EnvironmentAuthorizationError,
 });
 
 const WsServerGetConversationUsageRpc = Rpc.make(WS_METHODS.serverGetConversationUsage, {
@@ -2965,6 +3002,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerPrepareTriageRpc,
   WsServerGetUsageSummaryRpc,
   WsSolvaUsageReadRpc,
+  WsSolvaServersReadRpc,
+  WsSolvaServersDetailRpc,
+  WsSolvaServersCostsRpc,
+  WsSolvaServersActivityRpc,
   WsServerGetConversationUsageRpc,
   WsServerRefreshUsageRatesRpc,
   WsServerGetWrappedHistoryRpc,
