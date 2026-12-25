@@ -365,6 +365,7 @@ export function SolvaServerTableRow({
   readonly onOpen: (id: string) => void;
   readonly children: ReactNode;
 }) {
+  const gt = useGT();
   const { server } = row;
   return (
     <tr
@@ -385,8 +386,17 @@ export function SolvaServerTableRow({
                 </span>
               </InlineButton>
             </span>
-            <span dir="auto" className="truncate text-xs text-muted-foreground">
-              {server.role ?? server.place}
+            <span className="flex max-w-full min-w-0 gap-1.5 text-xs text-muted-foreground">
+              {server.calls === undefined ? null : (
+                <span className={cn("shrink-0", server.calls > 0 && "text-foreground")}>
+                  {gt({
+                    context: "phone calls under way on a server",
+                  })`${plural({ count: server.calls }, { one: part`${{ count: server.calls }} call`, other: part`${{ count: server.calls }} calls` })}`}
+                </span>
+              )}
+              <span dir="auto" className="truncate">
+                {server.role ?? server.place}
+              </span>
             </span>
           </span>
         </span>
