@@ -73,6 +73,10 @@ function Heading({
     .filter((entry) => entry !== null)
     .join(", ");
   const since = server.since === null ? null : format.moment(server.since, readAt);
+  const calls =
+    server.calls === undefined
+      ? null
+      : { name: gt`Calls in progress`, value: formatCount(server.calls, format.locale) };
   const facts = [
     server.storage === null
       ? null
@@ -118,7 +122,7 @@ function Heading({
         </p>
       </div>
       <dl className="flex flex-wrap gap-x-8 gap-y-2">
-        {facts.map((fact) =>
+        {[calls, ...facts].map((fact) =>
           fact === null ? null : (
             <div key={fact.name}>
               <dt className="text-xs text-muted-foreground">{fact.name}</dt>
