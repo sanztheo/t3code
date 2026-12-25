@@ -36,7 +36,7 @@ export class HostReadError extends Schema.TaggedError<HostReadError>()("HostRead
 export const failed = (reason: SolvaHostFailure) => new HostReadError({ reason });
 
 /** A server as its host tells it, before this computer's list names it. */
-export type HostServer = Omit<SolvaServer, "group" | "role" | "takesCalls">;
+export type HostServer = Omit<SolvaServer, "group" | "role" | "takesCalls" | "calls">;
 
 interface HostServers {
   readonly servers: ReadonlyArray<HostServer>;
