@@ -152,7 +152,7 @@ export function curvePath(segments: readonly CurveSegment[]): string {
   return path;
 }
 
-export function areaPath(line: string) {
+function areaPath(line: string) {
   return line === "" ? "" : `${line} L${VIEW_WIDTH},${VIEW_HEIGHT} L0,${VIEW_HEIGHT} Z`;
 }
 
