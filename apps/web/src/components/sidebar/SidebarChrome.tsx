@@ -1,4 +1,10 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  ServerIcon,
+  SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -16,6 +22,7 @@ import {
 } from "../../navigationHistory";
 import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
+import { solvaServersAvailableAtom } from "../../state/solvaServers";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 import { T3Wordmark } from "../T3Wordmark";
@@ -38,6 +45,7 @@ import {
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
+import { SOLVA_SERVERS_TITLE } from "../solvaServers/solvaServersTitle";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
@@ -247,6 +255,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
+  const solvaServersAvailable = useAtomValue(solvaServersAvailableAtom);
   const [hiddenEntries] = useHiddenNavigationEntries();
   const closeMobileSidebar = () => {
     if (isMobile) {
@@ -274,6 +283,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       setOpenMobile(false);
     }
     void navigate({ to: "/usage" });
+  };
+
+  const handleSolvaServersClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/solva-server" });
   };
 
   const handleBackClick = () => {
@@ -329,6 +343,13 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               icon={<ChartNoAxesColumnIcon />}
               label={gt`Usage`}
               onClick={handleUsageClick}
+            />
+          ) : null}
+          {solvaServersAvailable ? (
+            <SidebarUtilityItem
+              icon={<ServerIcon />}
+              label={SOLVA_SERVERS_TITLE}
+              onClick={handleSolvaServersClick}
             />
           ) : null}
         </>
