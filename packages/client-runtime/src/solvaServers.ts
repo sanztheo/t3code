@@ -9,6 +9,7 @@ import type {
   SolvaSpending,
   SolvaStorage,
 } from "@t3tools/contracts/solvaServers";
+import type { SolvaUsageReport } from "@t3tools/contracts/solvaUsage";
 
 const HALF_HOUR_MS = 30 * 60_000;
 const DAY_MS = 86_400_000;
@@ -18,6 +19,7 @@ const BUSY_MEMORY = 0.9;
 const BUSY_SINCE_CPU = 0.4;
 const SAME_DELIVERY_MS = 5 * 60_000;
 const SMALL_COST_USD = 0.05;
+const MONTH_DAYS = 30;
 
 const SOLVA_HOSTS = ["azure", "railway"] as const satisfies readonly SolvaHost[];
 
@@ -296,72 +298,135 @@ export function solvaActivityDays(
   return days;
 }
 
-export type SolvaServerCostRow = SolvaServerCosts["rows"][number] & { readonly weekUsd: number };
+/** Whose money: what leaves the prepaid balances and the card, or what credits and grants cover. */
+export type SolvaPurse = "paid" | "credits";
 
-export interface SolvaServerCostSummary {
-  readonly totalUsd: number;
+export interface SolvaCostRow {
+  readonly kind: "server" | "provider";
+  /** The server's or the provider's; null for a server that is gone. */
+  readonly id: string | null;
+  readonly name: string;
+  readonly weekUsd: number;
+  /** The last whole day: today is still being billed. */
+  readonly lastDayUsd: number;
+  /** Thirty days like the whole ones read; null for a server that is gone. */
+  readonly monthUsd: number | null;
   /** Some of it is hours on at the public price. */
   readonly estimated: boolean;
-  readonly hosts: readonly {
-    readonly host: SolvaHost;
-    readonly usd: number;
-    readonly estimated: boolean;
-  }[];
+}
+
+export interface SolvaCostSummary {
+  /** The day of every `lastDayUsd`. */
+  readonly lastDay: string;
+  readonly serversUsd: number;
+  readonly providersUsd: number;
+  readonly estimated: boolean;
   readonly days: readonly {
     readonly day: string;
-    readonly totalUsd: number;
-    readonly byHost: Readonly<Record<SolvaHost, number>>;
+    readonly serversUsd: number;
+    readonly providersUsd: number;
   }[];
   /** Dearest first. */
-  readonly rows: readonly SolvaServerCostRow[];
+  readonly rows: readonly SolvaCostRow[];
   /** Those too cheap for a line of their own; null when there is none. */
   readonly others: {
     readonly count: number;
     readonly lastDayUsd: number;
     readonly weekUsd: number;
   } | null;
+  /** In no total: every other amount is in dollars. */
+  readonly francs: readonly { readonly name: string; readonly weekChf: number }[];
+  /** Providers whose cost is missing or old, so that the total may be too low. */
+  readonly unread: readonly string[];
 }
 
-/** Where the last whole day sits in a `dailyUsd` list: today is still being billed. */
-export const SOLVA_LAST_WHOLE_DAY = -2;
+const AZURE_PROVIDER = "azure";
 
 const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
 
-export function solvaServerCostSummary(
+/** Servers and providers together, over the days that the servers' hosts were read for. */
+export function solvaCostSummary(
   costs: SolvaServerCosts,
-  host: SolvaHost | null,
-): SolvaServerCostSummary {
-  const all = costs.rows
-    .filter((row) => host === null || row.host === host)
-    .map((row) => ({ ...row, weekUsd: total(row.dailyUsd) }));
-  all.sort((left, right) => right.weekUsd - left.weekUsd);
-  const small = all.filter((row) => row.weekUsd < SMALL_COST_USD);
-  return {
-    totalUsd: total(all.map((row) => row.weekUsd)),
-    estimated: all.some((row) => row.estimated),
-    hosts: SOLVA_HOSTS.filter((entry) => host === null || entry === host).map((entry) => {
-      const rows = all.filter((row) => row.host === entry);
+  usage: SolvaUsageReport | null,
+  purse: SolvaPurse,
+): SolvaCostSummary {
+  const host: SolvaHost = purse === "paid" ? "railway" : "azure";
+  const paidBy = purse === "paid" ? "balance" : "grant";
+  const lines: (Pick<SolvaCostRow, "kind" | "id" | "name" | "estimated"> & {
+    readonly daily: readonly number[];
+  })[] = costs.rows
+    .filter((row) => row.host === host)
+    .map(({ serverId, name, dailyUsd, estimated }) => ({
+      kind: "server",
+      id: serverId,
+      name,
+      daily: dailyUsd,
+      estimated,
+    }));
+  const francs: { name: string; weekChf: number }[] = [];
+  const unread: string[] = [];
+  // Its figures in Solva usage hold the servers too: only its models are a provider's cost.
+  if (purse === "credits") {
+    if (costs.azureModelsDailyUsd === null) unread.push("Azure");
+    else {
+      lines.push({
+        kind: "provider",
+        id: AZURE_PROVIDER,
+        name: "Azure",
+        daily: costs.azureModelsDailyUsd,
+        estimated: false,
+      });
+    }
+  }
+  for (const { id, name, failed, cost } of usage?.providers ?? []) {
+    if (id === AZURE_PROVIDER) continue;
+    if (failed && (cost === null || cost.paidBy === paidBy)) unread.push(name);
+    if (cost === null || cost.paidBy !== paidBy) continue;
+    const daily = costs.days.map((day) => cost.daily[usage?.days.indexOf(day) ?? -1] ?? 0);
+    if (cost.currency === "chf") francs.push({ name, weekChf: total(daily) });
+    else lines.push({ kind: "provider", id, name, daily, estimated: false });
+  }
+
+  const rows = lines
+    .map(({ daily, ...line }): SolvaCostRow => {
+      const wholeDays = daily.slice(0, -1);
       return {
-        host: entry,
-        usd: total(rows.map((row) => row.weekUsd)),
-        estimated: rows.some((row) => row.estimated),
+        ...line,
+        weekUsd: total(daily),
+        lastDayUsd: wholeDays.at(-1) ?? 0,
+        monthUsd: line.id === null ? null : (total(wholeDays) / wholeDays.length) * MONTH_DAYS,
       };
-    }),
-    days: costs.days.map((day, index) => {
-      const on = (entry: SolvaHost) =>
-        total(all.filter((row) => row.host === entry).map((row) => row.dailyUsd[index] ?? 0));
-      const byHost = { azure: on("azure"), railway: on("railway") };
-      return { day, byHost, totalUsd: byHost.azure + byHost.railway };
-    }),
-    rows: all.filter((row) => row.weekUsd >= SMALL_COST_USD),
+    })
+    .filter((row) => row.weekUsd > 0)
+    .sort((left, right) => right.weekUsd - left.weekUsd);
+  const small = rows.filter((row) => row.weekUsd < SMALL_COST_USD);
+  const spent = (kind: SolvaCostRow["kind"], index?: number) =>
+    total(
+      lines
+        .filter((line) => line.kind === kind)
+        .map(({ daily }) => (index === undefined ? total(daily) : (daily[index] ?? 0))),
+    );
+  return {
+    lastDay: costs.days.at(-2) ?? "",
+    serversUsd: spent("server"),
+    providersUsd: spent("provider"),
+    estimated: lines.some((line) => line.estimated),
+    days: costs.days.map((day, index) => ({
+      day,
+      serversUsd: spent("server", index),
+      providersUsd: spent("provider", index),
+    })),
+    rows: rows.filter((row) => row.weekUsd >= SMALL_COST_USD),
     others:
       small.length === 0
         ? null
         : {
             count: small.length,
-            lastDayUsd: total(small.map((row) => row.dailyUsd.at(SOLVA_LAST_WHOLE_DAY) ?? 0)),
+            lastDayUsd: total(small.map((row) => row.lastDayUsd)),
             weekUsd: total(small.map((row) => row.weekUsd)),
           },
+    francs: francs.filter(({ weekChf }) => weekChf > 0),
+    unread,
   };
 }
 

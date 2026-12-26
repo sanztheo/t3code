@@ -1,4 +1,4 @@
-const VIEWS = ["servers", "databases", "costs", "activity"] as const;
+const VIEWS = ["servers", "databases", "providers", "costs", "activity"] as const;
 export type SolvaServersView = (typeof VIEWS)[number];
 
 export interface SolvaServersSearch {

@@ -191,6 +191,11 @@ export const SolvaServerCosts = Schema.Struct({
   ),
   /** Prepaid credits that pay for Azure; null when they could not be read. */
   azureCreditsUsd: Schema.NullOr(Schema.Finite),
+  /**
+   * AI models on Azure, in no row; null when the bill could not be read. Solva usage gives Azure's
+   * whole bill, servers included, so adding that to the rows would count the servers twice.
+   */
+  azureModelsDailyUsd: Schema.NullOr(DailyUsd),
 });
 export type SolvaServerCosts = typeof SolvaServerCosts.Type;
 

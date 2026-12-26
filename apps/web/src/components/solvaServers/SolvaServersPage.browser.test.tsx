@@ -1,9 +1,15 @@
 import type {
   SolvaHostReading,
   SolvaServer,
+  SolvaServerCosts,
   SolvaServerEvent,
   SolvaServersReport,
 } from "@t3tools/contracts/solvaServers";
+import {
+  SolvaUsageError,
+  type SolvaUsageProvider,
+  type SolvaUsageReport,
+} from "@t3tools/contracts/solvaUsage";
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -74,6 +80,70 @@ const makeReport = (railway: Partial<SolvaHostReading> = {}): SolvaServersReport
   activeCalls: 2,
 });
 
+const DAYS = Array.from({ length: 30 }, (_, index) =>
+  new Date(Date.UTC(2026, 1, 9 + index)).toISOString().slice(0, 10),
+);
+
+const provider = (
+  name: string,
+  dailyUsd: number,
+  balance: Partial<NonNullable<SolvaUsageProvider["balance"]>> | null,
+  values: Partial<SolvaUsageProvider> = {},
+): SolvaUsageProvider => ({
+  id: name.toLowerCase(),
+  name,
+  readAt: READ_AT,
+  failed: false,
+  balance:
+    balance === null
+      ? null
+      : {
+          amount: 100,
+          unit: "usd",
+          computed: false,
+          perDay: 1,
+          taxRate: 0,
+          endsOn: null,
+          ...balance,
+        },
+  cost: { currency: "usd", paidBy: "balance", daily: DAYS.map(() => dailyUsd) },
+  usage: { unit: "hours", daily: DAYS.map(() => 2), events: [] },
+  ...values,
+});
+
+const USAGE: SolvaUsageReport = {
+  version: 1,
+  readAt: READ_AT,
+  days: DAYS,
+  providers: [
+    provider("OpenAI", 1, null),
+    provider(
+      "Deepgram",
+      0.5,
+      { amount: 180 },
+      { failed: true, readAt: "2026-03-08T08:00:00.000Z" },
+    ),
+    provider("Twilio", 0.25, { amount: 20, perDay: 0.5 }),
+  ],
+};
+
+const COSTS: SolvaServerCosts = {
+  hosts: [{ host: "railway", readAt: READ_AT, failure: null }],
+  days: DAYS.slice(-7),
+  rows: [
+    {
+      serverId: "shop-api",
+      host: "railway",
+      name: "shop-api",
+      dailyUsd: DAYS.slice(-7).map(() => 2),
+      estimated: false,
+      monthUsd: 60,
+    },
+  ],
+  azureCreditsUsd: null,
+  azureModelsDailyUsd: null,
+};
+
 const show = (report: SolvaServersReport, reads: Partial<SolvaServersReads> = {}) => (
   <SolvaServersWindow
     reads={{
@@ -81,6 +151,7 @@ const show = (report: SolvaServersReport, reads: Partial<SolvaServersReads> = {}
       detail: NOT_READ,
       costs: NOT_READ,
       activity: NOT_READ,
+      usage: { data: USAGE, failure: null },
       ...reads,
     }}
     onRefresh={async () => {}}
@@ -165,4 +236,44 @@ it("shows how full each database is, and that one has no backup", async () => {
   expect(rowNames("Databases")).toEqual(["shop-db"]);
   const row = page.getByRole("row", { name: /shop-db/ });
   await expect.element(row).toMatchTextContent(/85 GB of 100 GB.*85%.*None/);
+});
+
+it("puts the first provider to run out on top, and opens its curve", async () => {
+  await using screen = await render(show(makeReport()), { router: "/solva-server" });
+  await expect.element(page.getByText("First to run out")).toBeVisible();
+  await page.getByRole("button", { name: "Twilio" }).click();
+  expect(screen.router!.state.location.search).toEqual({ view: "providers" });
+  await expect.element(page.getByText("Twilio runs out in 40 days")).toBeVisible();
+  expect(rowNames("Providers")).toEqual(["Twilio", "Deepgram", "OpenAI"]);
+  await expect.element(page.getByRole("img", { name: "Usage per day" })).toBeVisible();
+  // A failed read keeps the last figures, with their date.
+  await expect
+    .element(page.getByRole("row", { name: /Deepgram/ }))
+    .toMatchTextContent(/180\.00.*Not read since Mar 8/);
+});
+
+it("adds the servers and the providers up in one cost", async () => {
+  await using _screen = await render(
+    show(makeReport(), { costs: { data: COSTS, failed: false } }),
+    {
+      router: "/solva-server?view=costs",
+    },
+  );
+  // Seven days of shop-api at 2, OpenAI at 1, Deepgram at 0.50 and Twilio at 0.25.
+  await expect.element(page.getByText("$26.25")).toBeVisible();
+  expect(rowNames("Highest cost first")).toEqual(["shop-api", "OpenAI", "Deepgram", "Twilio"]);
+  await expect.element(page.getByText(/may be too low: Deepgram/)).toBeVisible();
+});
+
+it("sends a refused Solva link to Settings, and keeps the servers", async () => {
+  const usage = { data: null, failure: new SolvaUsageError({ reason: "tokenRefused" }) };
+  await using screen = await render(show(makeReport(), { usage }), { router: "/solva-server" });
+  await expect.element(page.getByText("1 server down")).toBeVisible();
+  await page
+    .getByRole("group", { name: "View" })
+    .getByRole("button", { name: "Providers" })
+    .click();
+  await expect.element(page.getByText("Solva refused the link")).toBeVisible();
+  await page.getByRole("button", { name: "Open Settings" }).click();
+  expect(screen.router!.state.location.href).toBe("/settings/providers#solva-usage");
 });

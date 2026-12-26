@@ -7,6 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   solvaActivityLines,
+  solvaCostSummary,
   solvaDatabases,
   solvaServerGroups,
   solvaServerRows,
@@ -212,4 +213,89 @@ it("puts one version delivered to several servers on one line, and a later deliv
     ["delivery", ["voice-2"]],
     ["delivery", ["voice-3"]],
   ]);
+});
+
+it("adds servers and providers up by who pays, without counting Azure's servers twice", () => {
+  const days = Array.from(
+    { length: 7 },
+    (_, index) => `2026-03-${String(4 + index).padStart(2, "0")}`,
+  );
+  const week = (value: number) => days.map(() => value);
+  const row = (name: string, host: "azure" | "railway", usd: number, serverId: string | null) => ({
+    serverId,
+    host,
+    name,
+    dailyUsd: week(usd),
+    estimated: host === "azure",
+    monthUsd: null,
+  });
+  const costs = {
+    hosts: [],
+    days,
+    rows: [
+      row("voice-1", "azure", 5, "voice-1"),
+      row("shop-api", "railway", 2, "shop-api"),
+      row("old-api", "railway", 1, null),
+      row("cron", "railway", 0.001, "cron"),
+    ],
+    azureCreditsUsd: 1000,
+    azureModelsDailyUsd: week(3),
+  };
+  const provider = (
+    id: string,
+    currency: "usd" | "chf",
+    paidBy: "balance" | "grant",
+    usd: number,
+    failed = false,
+  ) => ({
+    id,
+    name: id,
+    readAt: null,
+    failed,
+    balance: null,
+    usage: null,
+    // Its last day is one day after the servers' last one.
+    cost: {
+      currency,
+      paidBy,
+      daily: Array.from({ length: 30 }, (_, index) => (index === 29 ? 900 : usd)),
+    },
+  });
+  const usage = {
+    version: 1 as const,
+    readAt: READ_AT,
+    days: Array.from({ length: 30 }, (_, index) =>
+      index < 19 ? `2026-02-${index + 10}` : `2026-03-${`${index - 18}`.padStart(2, "0")}`,
+    ),
+    providers: [
+      provider("speech", "usd", "balance", 4, true),
+      provider("swiss", "chf", "balance", 10),
+      // The whole bill of Azure: its servers and its models.
+      provider("azure", "usd", "grant", 8),
+      provider("voices", "usd", "grant", 1),
+    ],
+  };
+
+  const paid = solvaCostSummary(costs, usage, "paid");
+  expect(paid.rows.map(({ name, weekUsd, monthUsd }) => [name, weekUsd, monthUsd])).toEqual([
+    ["speech", 28, 120],
+    ["shop-api", 14, 60],
+    ["old-api", 7, null],
+  ]);
+  expect(paid).toMatchObject({
+    providersUsd: 28,
+    others: { count: 1 },
+    francs: [{ name: "swiss", weekChf: 70 }],
+    unread: ["speech"],
+  });
+  expect(paid.serversUsd).toBeCloseTo(21.007);
+
+  const credits = solvaCostSummary(costs, usage, "credits");
+  expect(credits).toMatchObject({ serversUsd: 35, providersUsd: 28, unread: [] });
+  expect(credits.days[0]).toEqual({ day: "2026-03-04", serversUsd: 5, providersUsd: 4 });
+  expect(solvaCostSummary({ ...costs, azureModelsDailyUsd: null }, null, "credits")).toMatchObject({
+    serversUsd: 35,
+    providersUsd: 0,
+    unread: ["Azure"],
+  });
 });

@@ -648,7 +648,7 @@ export const make = Effect.gen(function* () {
         grouping: ["ResourceId", "ResourceType"].map((name) => ({ type: "Dimension", name })),
       },
     };
-    const lines: Array<CostLine & { readonly resourceId: string }> = [];
+    const lines: Array<BillLine> = [];
     let url: string | null =
       `${yield* subscription}/providers/Microsoft.CostManagement/query?api-version=2023-11-01`;
     while (url !== null) {
@@ -667,9 +667,8 @@ export const make = Effect.gen(function* () {
       );
       if ([usd, day, id, type].includes(-1)) return yield* failed("unreadable");
       for (const row of properties.rows) {
-        // AI models are in Solva usage.
-        if (/^microsoft\.cognitiveservices\/accounts$/i.test(String(row[type!]))) continue;
         lines.push({
+          model: /^microsoft\.cognitiveservices\/accounts$/i.test(String(row[type!])),
           usd: Number(row[usd!]),
           day: String(row[day!]).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3"),
           resourceId: String(row[id!]).toLowerCase(),
@@ -766,7 +765,13 @@ export const make = Effect.gen(function* () {
       const days = costDays(yield* Clock.currentTimeMillis);
       if (known.value === null) return { ...lines, value: null, failure: known.failure };
       const machines = known.value;
-      return mapReading(lines, (value) => costRows(value, machines, days));
+      return mapReading(lines, (value) =>
+        costRows(
+          value.filter(({ model }) => !model),
+          machines,
+          days,
+        ),
+      );
     }),
     activity: Effect.fn("SolvaServers.azureActivity")(function* (fresh) {
       const [entries, known] = yield* Effect.all(
@@ -788,6 +793,17 @@ export const make = Effect.gen(function* () {
         optional(credits.read(fresh ? 15 * MINUTE : 4 * HOUR)),
         (reading) => reading?.value ?? null,
       ),
+    /** What the AI models cost each day, from the bill that `costs` reads for the servers. */
+    models: Effect.fn("SolvaServers.azureModels")(function* (fresh: boolean) {
+      const { value } = yield* bill.read(fresh ? 15 * MINUTE : 4 * HOUR);
+      const days = costDays(yield* Clock.currentTimeMillis);
+      return value === null
+        ? null
+        : dailyUsd(
+            days,
+            value.filter(({ model }) => model),
+          );
+    }),
   };
 });
 
@@ -796,8 +812,14 @@ const listed = (servers: ReadonlyArray<AzureServer>) => ({ servers, spending: nu
 const monthUsd = ({ hourUsd }: AzureServer) =>
   hourUsd === null ? null : round(hourUsd * MONTH_HOURS);
 
+interface BillLine extends CostLine {
+  readonly resourceId: string;
+  /** An AI model's, which no server owns. */
+  readonly model: boolean;
+}
+
 const costRows = (
-  lines: ReadonlyArray<CostLine & { readonly resourceId: string }>,
+  lines: ReadonlyArray<BillLine>,
   servers: ReadonlyArray<AzureServer>,
   days: ReadonlyArray<string>,
 ): ReadonlyArray<CostRow> => {

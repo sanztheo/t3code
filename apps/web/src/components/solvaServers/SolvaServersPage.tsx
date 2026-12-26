@@ -1,4 +1,5 @@
 import { solvaServerRows } from "@t3tools/client-runtime/solva-servers";
+import { solvaProviderRows } from "@t3tools/client-runtime/solva-usage";
 import type {
   SolvaHost,
   SolvaHostReading,
@@ -7,6 +8,7 @@ import type {
   SolvaServerDetail as SolvaServerDetailData,
   SolvaServersReport,
 } from "@t3tools/contracts/solvaServers";
+import type { SolvaUsageReport } from "@t3tools/contracts/solvaUsage";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
@@ -15,8 +17,10 @@ import { type ReactNode, useRef, useState } from "react";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { type EnvironmentQueryView, useEnvironmentQuery } from "../../state/query";
 import { solvaServersEnvironment } from "../../state/solvaServers";
+import { solvaUsageEnvironment } from "../../state/solvaUsage";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
+import { SolvaUsageFailure, SolvaUsageFailureText } from "../solvaUsage/SolvaUsageFailure";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button, InlineButton } from "../ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
@@ -29,6 +33,7 @@ import {
   WorkspaceBreadcrumbItem,
   WorkspaceBreadcrumbSeparator,
 } from "../WorkspaceBreadcrumb";
+import { SolvaProviders } from "./SolvaProviders";
 import { SolvaServerActivityView } from "./SolvaServerActivity";
 import { SolvaServerCostsView } from "./SolvaServerCosts";
 import { SolvaServerDatabases } from "./SolvaServerDatabases";
@@ -49,7 +54,18 @@ export interface SolvaServersReads {
   readonly detail: SolvaRead<SolvaServerDetailData>;
   readonly costs: SolvaRead<SolvaServerCosts>;
   readonly activity: SolvaRead<SolvaServerActivity>;
+  readonly usage: {
+    /** What was last read, kept as in `SolvaRead`. */
+    readonly data: SolvaUsageReport | null;
+    /** Why the last read failed; null when it did not. */
+    readonly failure: unknown;
+  };
 }
+
+const NO_LOCAL_SERVER = "no local server";
+
+const showsProviderFigures = (view: SolvaServersView, serverId: string | null) =>
+  serverId === null && (view === "servers" || view === "providers" || view === "costs");
 
 function useSolvaServersPlace() {
   const search = solvaServersSearch(useSearch({ strict: false }));
@@ -61,6 +77,7 @@ export function SolvaServersPage() {
   const { view, serverId } = useSolvaServersPlace();
   const showsCosts = view === "costs" && serverId === null;
   const showsActivity = view === "activity" || serverId !== null;
+  const showsUsage = showsProviderFigures(view, serverId);
   const target = environmentId === null ? null : { environmentId, input: {} };
   const report = useEnvironmentQuery(
     target === null ? null : solvaServersEnvironment.report(target),
@@ -76,10 +93,14 @@ export function SolvaServersPage() {
   const activity = useEnvironmentQuery(
     target === null || !showsActivity ? null : solvaServersEnvironment.activity(target),
   );
+  const usage = useEnvironmentQuery(
+    target === null || !showsUsage ? null : solvaUsageEnvironment.report(target),
+  );
   const quietly = { reportFailure: false };
   const refreshReport = useAtomCommand(solvaServersEnvironment.refreshReport, quietly);
   const refreshCosts = useAtomCommand(solvaServersEnvironment.refreshCosts, quietly);
   const refreshActivity = useAtomCommand(solvaServersEnvironment.refreshActivity, quietly);
+  const refreshUsage = useAtomCommand(solvaUsageEnvironment.refresh, quietly);
   const read = <A,>(query: EnvironmentQueryView<A>): SolvaRead<A> => ({
     data: query.data,
     failed: environmentId === null || query.error !== null,
@@ -91,6 +112,10 @@ export function SolvaServersPage() {
         detail: read(detail),
         costs: read(costs),
         activity: read(activity),
+        usage: {
+          data: usage.data,
+          failure: environmentId === null ? NO_LOCAL_SERVER : (usage.failure ?? usage.error),
+        },
       }}
       onRefresh={
         environmentId === null
@@ -101,9 +126,10 @@ export function SolvaServersPage() {
                 refreshReport(fresh),
                 showsCosts ? refreshCosts(fresh) : null,
                 showsActivity ? refreshActivity(fresh) : null,
+                showsUsage ? refreshUsage(fresh) : null,
               ]);
               // The server now answers with these readings, and the views stay on the one source.
-              for (const query of [report, detail, costs, activity]) query.refresh();
+              for (const query of [report, detail, costs, activity, usage]) query.refresh();
             }
       }
     />
@@ -123,15 +149,19 @@ export function SolvaServersWindow({
   const { view, serverId } = useSolvaServersPlace();
   const [host, setHost] = useState<SolvaHost | null>(null);
   const [toggled, setToggled] = useState<ReadonlyMap<string | null, boolean>>(new Map());
+  // Undefined until one is opened or closed by hand: the first in the list starts open.
+  const [openProvider, setOpenProvider] = useState<string | null>();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const scrollTops = useRef(new Map<string, number>());
 
   const report = reads.report.data;
   const rows = report === null ? [] : solvaServerRows(report);
   const open = rows.find((row) => row.server.id === serverId) ?? null;
+  const showsProviders = serverId === null && view === "providers";
   const shown =
-    serverId !== null || view === "servers" || view === "databases" ? reads.report : reads[view];
-  const hosts = shown.data?.hosts ?? [];
+    serverId === null && (view === "costs" || view === "activity") ? reads[view] : reads.report;
+  const hosts = showsProviders ? [] : (shown.data?.hosts ?? []);
+  const { usage } = reads;
   const place = `${view} ${serverId ?? ""}`;
 
   const show = (next: SolvaServersView, server?: string) =>
@@ -140,6 +170,10 @@ export function SolvaServersWindow({
       search: solvaServersSearch({ view: next, server }),
     });
   const openServer = (id: string) => show(view, id);
+  const showProvider = (id: string) => {
+    setOpenProvider(id);
+    show("providers");
+  };
   const refresh = async () => {
     if (onRefresh === null) return;
     setIsRefreshing(true);
@@ -148,6 +182,27 @@ export function SolvaServersWindow({
   };
 
   const content = (): ReactNode => {
+    if (showsProviders) {
+      if (usage.data === null) {
+        return usage.failure === null ? (
+          <Loading />
+        ) : (
+          <SolvaUsageFailure failure={usage.failure} onRetry={() => void refresh()} />
+        );
+      }
+      const openId =
+        openProvider === undefined
+          ? (solvaProviderRows(usage.data.providers, usage.data.days.at(-1) ?? "")[0]?.provider
+              .id ?? null)
+          : openProvider;
+      return (
+        <SolvaProviders
+          report={usage.data}
+          openId={openId}
+          onToggle={(id) => setOpenProvider(id === openId ? null : id)}
+        />
+      );
+    }
     if (shown.data === null) {
       return shown.failed ? <ReadFailure onRetry={() => void refresh()} /> : <Loading />;
     }
@@ -167,13 +222,16 @@ export function SolvaServersWindow({
     }
     const known = new Set(rows.map((row) => row.server.id));
     if (view === "costs" && reads.costs.data !== null) {
+      // A total without the providers would jump once they arrive.
+      if (usage.data === null && usage.failure === null) return <Loading />;
       return (
         <SolvaServerCostsView
           costs={reads.costs.data}
+          usage={usage.data}
           spending={report?.spending ?? null}
-          host={host}
           known={known}
-          onOpen={openServer}
+          onOpenServer={openServer}
+          onOpenProvider={showProvider}
         />
       );
     }
@@ -198,11 +256,13 @@ export function SolvaServersWindow({
     ) : (
       <SolvaServerList
         report={report}
+        usage={usage.data}
         rows={rows}
         host={host}
         toggled={toggled}
         onToggle={(name, isOpen) => setToggled(new Map(toggled).set(name, isOpen))}
         onOpen={openServer}
+        onOpenProvider={showProvider}
       />
     );
   };
@@ -234,10 +294,12 @@ export function SolvaServersWindow({
               </>
             )}
           </WorkspaceBreadcrumb>
-          {serverId === null ? <HostFilter host={host} onChange={setHost} /> : null}
+          {serverId === null && view !== "providers" && view !== "costs" ? (
+            <HostFilter host={host} onChange={setHost} />
+          ) : null}
           <div className="ms-auto flex items-center gap-2 max-sm:contents">
             <div className="flex flex-wrap items-center gap-2 max-sm:order-1">
-              <ReadAt at={solvaReadAt(hosts)} />
+              <ReadAt at={showsProviders ? (usage.data?.readAt ?? null) : solvaReadAt(hosts)} />
               <ToggleGroup
                 aria-label={gt`View`}
                 variant="segmented"
@@ -247,6 +309,7 @@ export function SolvaServersWindow({
                   if (
                     value === "servers" ||
                     value === "databases" ||
+                    value === "providers" ||
                     value === "costs" ||
                     value === "activity"
                   ) {
@@ -259,6 +322,9 @@ export function SolvaServersWindow({
                 </Toggle>
                 <Toggle value="databases">
                   <T>Databases</T>
+                </Toggle>
+                <Toggle value="providers">
+                  <T>Providers</T>
                 </Toggle>
                 <Toggle value="costs">
                   <T>Costs</T>
@@ -300,7 +366,14 @@ export function SolvaServersWindow({
             }}
             className="@container flex min-h-full flex-col gap-3.5 px-6 pt-3.5 pb-5 tabular-nums"
           >
-            {shown.data !== null && shown.failed ? (
+            {showsProviderFigures(view, serverId) &&
+            usage.failure !== null &&
+            (usage.data !== null || !showsProviders) ? (
+              <Notice>
+                <SolvaUsageFailureText failure={usage.failure} />
+              </Notice>
+            ) : null}
+            {!showsProviders && shown.data !== null && shown.failed ? (
               <Notice>
                 <T>The local T3 Code server did not answer. These are the last figures it gave.</T>
               </Notice>
