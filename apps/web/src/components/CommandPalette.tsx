@@ -2104,7 +2104,7 @@ function OpenCommandPaletteDialog(props: {
       title: SOLVA_USAGE_TITLE,
       icon: <WalletIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        await navigate({ to: "/solva-usage" });
+        await navigate({ to: "/solva-server", search: { view: "providers" } });
       },
     });
     actionItems.push({
