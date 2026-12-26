@@ -80,6 +80,10 @@ function Lead({ rows }: { readonly rows: readonly SolvaProviderRow[] }) {
       ? []
       : [{ name: provider.name, days: runway.daysLeft }],
   );
+  // An unread balance may be the one that runs out.
+  if (first === undefined && rows.some(({ provider, runway }) => provider.failed && !runway)) {
+    return null;
+  }
   const title =
     first === undefined
       ? gt`No balance runs out within a year`

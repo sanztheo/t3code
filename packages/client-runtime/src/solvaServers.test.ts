@@ -227,7 +227,6 @@ it("adds servers and providers up by who pays, without counting Azure's servers 
     name,
     dailyUsd: week(usd),
     estimated: host === "azure",
-    monthUsd: null,
   });
   const costs = {
     hosts: [],

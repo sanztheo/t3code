@@ -1,4 +1,4 @@
-import { solvaServerRows } from "@t3tools/client-runtime/solva-servers";
+import { type SolvaPurse, solvaServerRows } from "@t3tools/client-runtime/solva-servers";
 import { solvaProviderRows } from "@t3tools/client-runtime/solva-usage";
 import type {
   SolvaHost,
@@ -64,8 +64,8 @@ export interface SolvaServersReads {
 
 const NO_LOCAL_SERVER = "no local server";
 
-const showsProviderFigures = (view: SolvaServersView, serverId: string | null) =>
-  serverId === null && (view === "servers" || view === "providers" || view === "costs");
+const showsProviderFigures = (view: SolvaServersView) =>
+  view === "servers" || view === "providers" || view === "costs";
 
 function useSolvaServersPlace() {
   const search = solvaServersSearch(useSearch({ strict: false }));
@@ -77,7 +77,8 @@ export function SolvaServersPage() {
   const { view, serverId } = useSolvaServersPlace();
   const showsCosts = view === "costs" && serverId === null;
   const showsActivity = view === "activity" || serverId !== null;
-  const showsUsage = showsProviderFigures(view, serverId);
+  // Also behind an open server: these figures are dropped once unread, and coming back would wait.
+  const showsUsage = showsProviderFigures(view);
   const target = environmentId === null ? null : { environmentId, input: {} };
   const report = useEnvironmentQuery(
     target === null ? null : solvaServersEnvironment.report(target),
@@ -123,7 +124,7 @@ export function SolvaServersPage() {
           : async () => {
               const fresh = { environmentId, input: { fresh: true } };
               await Promise.all([
-                refreshReport(fresh),
+                view === "providers" && serverId === null ? null : refreshReport(fresh),
                 showsCosts ? refreshCosts(fresh) : null,
                 showsActivity ? refreshActivity(fresh) : null,
                 showsUsage ? refreshUsage(fresh) : null,
@@ -151,6 +152,7 @@ export function SolvaServersWindow({
   const [toggled, setToggled] = useState<ReadonlyMap<string | null, boolean>>(new Map());
   // Undefined until one is opened or closed by hand: the first in the list starts open.
   const [openProvider, setOpenProvider] = useState<string | null>();
+  const [purse, setPurse] = useState<SolvaPurse>("paid");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const scrollTops = useRef(new Map<string, number>());
 
@@ -228,6 +230,8 @@ export function SolvaServersWindow({
         <SolvaServerCostsView
           costs={reads.costs.data}
           usage={usage.data}
+          purse={purse}
+          onPurseChange={setPurse}
           spending={report?.spending ?? null}
           known={known}
           onOpenServer={openServer}
@@ -366,9 +370,10 @@ export function SolvaServersWindow({
             }}
             className="@container flex min-h-full flex-col gap-3.5 px-6 pt-3.5 pb-5 tabular-nums"
           >
-            {showsProviderFigures(view, serverId) &&
+            {serverId === null &&
+            showsProviderFigures(view) &&
             usage.failure !== null &&
-            (usage.data !== null || !showsProviders) ? (
+            (showsProviders ? usage : shown).data !== null ? (
               <Notice>
                 <SolvaUsageFailureText failure={usage.failure} />
               </Notice>

@@ -137,7 +137,6 @@ const COSTS: SolvaServerCosts = {
       name: "shop-api",
       dailyUsd: DAYS.slice(-7).map(() => 2),
       estimated: false,
-      monthUsd: 60,
     },
   ],
   azureCreditsUsd: null,
@@ -164,6 +163,9 @@ const rowNames = (table: string) =>
     .getByRole("rowheader")
     .elements()
     .map((cell) => cell.querySelector("button")?.textContent);
+
+const openTab = (name: string) =>
+  page.getByRole("group", { name: "View" }).getByRole("button", { name }).click();
 
 it("lists the servers by group, opens one from anywhere on its row, and comes back", async () => {
   await using screen = await render(
@@ -228,10 +230,7 @@ it("keeps the last figures of a host that does not answer, and says so", async (
 
 it("shows how full each database is, and that one has no backup", async () => {
   await using screen = await render(show(makeReport()), { router: "/solva-server" });
-  await page
-    .getByRole("group", { name: "View" })
-    .getByRole("button", { name: "Databases" })
-    .click();
+  await openTab("Databases");
   expect(screen.router!.state.location.search).toEqual({ view: "databases" });
   expect(rowNames("Databases")).toEqual(["shop-db"]);
   const row = page.getByRole("row", { name: /shop-db/ });
@@ -263,16 +262,26 @@ it("adds the servers and the providers up in one cost", async () => {
   await expect.element(page.getByText("$26.25")).toBeVisible();
   expect(rowNames("Highest cost first")).toEqual(["shop-api", "OpenAI", "Deepgram", "Twilio"]);
   await expect.element(page.getByText(/may be too low: Deepgram/)).toBeVisible();
+
+  const credits = page.getByRole("button", { name: "Credits and grants" });
+  await credits.click();
+  await openTab("Servers");
+  await openTab("Costs");
+  await expect.element(credits).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Your money" }).click();
+
+  // Not the first of the list, which opens by itself.
+  await page.getByRole("button", { name: "OpenAI" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "OpenAI" }))
+    .toHaveAttribute("aria-expanded", "true");
 });
 
 it("sends a refused Solva link to Settings, and keeps the servers", async () => {
   const usage = { data: null, failure: new SolvaUsageError({ reason: "tokenRefused" }) };
   await using screen = await render(show(makeReport(), { usage }), { router: "/solva-server" });
   await expect.element(page.getByText("1 server down")).toBeVisible();
-  await page
-    .getByRole("group", { name: "View" })
-    .getByRole("button", { name: "Providers" })
-    .click();
+  await openTab("Providers");
   await expect.element(page.getByText("Solva refused the link")).toBeVisible();
   await page.getByRole("button", { name: "Open Settings" }).click();
   expect(screen.router!.state.location.href).toBe("/settings/providers#solva-usage");

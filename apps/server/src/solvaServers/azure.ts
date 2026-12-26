@@ -840,7 +840,6 @@ const costRows = (
             name: owner,
             dailyUsd: dailyUsd(days, own),
             estimated: false,
-            monthUsd: null,
           },
         ]
       : [],
@@ -865,7 +864,6 @@ const costRows = (
         name: server.name,
         dailyUsd: daily,
         estimated: own === undefined || daily.some((usd, index) => usd !== bill[index]),
-        monthUsd: monthUsd(server),
       },
     ];
   });

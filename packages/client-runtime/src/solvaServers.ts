@@ -309,7 +309,7 @@ export interface SolvaCostRow {
   readonly weekUsd: number;
   /** The last whole day: today is still being billed. */
   readonly lastDayUsd: number;
-  /** Thirty days like the whole ones read; null for a server that is gone. */
+  /** Thirty days like the whole ones read; null for a server gone, or that cost nothing before today. */
   readonly monthUsd: number | null;
   /** Some of it is hours on at the public price. */
   readonly estimated: boolean;
@@ -394,7 +394,10 @@ export function solvaCostSummary(
         ...line,
         weekUsd: total(daily),
         lastDayUsd: wholeDays.at(-1) ?? 0,
-        monthUsd: line.id === null ? null : (total(wholeDays) / wholeDays.length) * MONTH_DAYS,
+        monthUsd:
+          line.id === null || total(wholeDays) === 0
+            ? null
+            : (total(wholeDays) / wholeDays.length) * MONTH_DAYS,
       };
     })
     .filter((row) => row.weekUsd > 0)

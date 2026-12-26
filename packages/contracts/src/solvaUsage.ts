@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 
 /** Days in every `daily` list: one value per UTC day, oldest first, the last one today. */
-export const SOLVA_USAGE_DAYS = 30;
+const SOLVA_USAGE_DAYS = 30;
 
 const Day = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/));
 const Daily = Schema.Array(Schema.Finite).check(

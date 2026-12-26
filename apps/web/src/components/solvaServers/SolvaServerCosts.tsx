@@ -10,7 +10,7 @@ import type { SolvaServerCosts, SolvaSpending } from "@t3tools/contracts/solvaSe
 import type { SolvaUsageReport } from "@t3tools/contracts/solvaUsage";
 import { formatDayShort } from "@t3tools/shared/usageFormat";
 import { part, plural, T, useGT } from "gt-react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
@@ -36,6 +36,8 @@ const KIND_COLOR = {
 export function SolvaServerCostsView({
   costs,
   usage,
+  purse,
+  onPurseChange,
   spending,
   known,
   onOpenServer,
@@ -44,6 +46,8 @@ export function SolvaServerCostsView({
   readonly costs: SolvaServerCosts;
   /** Null when the providers could not be read. */
   readonly usage: SolvaUsageReport | null;
+  readonly purse: SolvaPurse;
+  readonly onPurseChange: (purse: SolvaPurse) => void;
   readonly spending: SolvaSpending | null;
   /** Servers that have a detail to open. */
   readonly known: ReadonlySet<string>;
@@ -52,7 +56,6 @@ export function SolvaServerCostsView({
 }) {
   const gt = useGT();
   const format = useSolvaFormat();
-  const [purse, setPurse] = useState<SolvaPurse>("paid");
   const summary = solvaCostSummary(costs, usage, purse);
   const start = formatDayShort(costs.days[0] ?? "", format.locale);
   const end = formatDayShort(costs.days.at(-1) ?? "", format.locale);
@@ -95,7 +98,7 @@ export function SolvaServerCostsView({
             </p>
           )}
         </div>
-        <DailyCosts days={summary.days} purse={purse} onPurseChange={setPurse} />
+        <DailyCosts days={summary.days} purse={purse} onPurseChange={onPurseChange} />
       </section>
       <CostTable
         summary={summary}

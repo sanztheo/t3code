@@ -823,7 +823,6 @@ const costRows = (
       name: server?.name ?? (project === undefined ? "deleted" : `${project} (deleted)`),
       dailyUsd: dailyUsd(days, own),
       estimated: false,
-      monthUsd: server && monthUsd(server),
     };
   });
 };
