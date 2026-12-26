@@ -197,3 +197,8 @@ export function SolvaChartDays({
     </div>
   );
 }
+
+/** Takes the place of a curve when there is nothing to draw. */
+export function SolvaUsageUnread({ children }: { readonly children: ReactNode }) {
+  return <div className="min-h-8 rounded-md border border-dashed px-2.5 py-1.5">{children}</div>;
+}

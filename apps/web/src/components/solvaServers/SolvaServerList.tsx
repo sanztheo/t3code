@@ -5,13 +5,20 @@ import {
   solvaServersOverview,
   solvaSpendingLimit,
 } from "@t3tools/client-runtime/solva-servers";
+import {
+  formatSolvaCount,
+  solvaFirstToRunOut,
+  solvaProviderRows,
+} from "@t3tools/client-runtime/solva-usage";
 import type { SolvaHost, SolvaServersReport } from "@t3tools/contracts/solvaServers";
+import type { SolvaUsageReport } from "@t3tools/contracts/solvaUsage";
 import { part, plural, T, useGT } from "gt-react";
 import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { useId } from "react";
 
 import { cn } from "~/lib/utils";
 
+import { SOLVA_RUNWAY_TEXT, SolvaRunwayBar } from "../solvaUsage/SolvaRunwayBar";
 import { Badge } from "../ui/badge";
 import { InlineButton } from "../ui/button";
 import {
@@ -34,19 +41,23 @@ const MEDIUM = "@max-2xl:hidden";
 
 export function SolvaServerList({
   report,
+  usage,
   rows,
   host,
   toggled,
   onToggle,
   onOpen,
+  onOpenProvider,
 }: {
   readonly report: SolvaServersReport;
+  readonly usage: SolvaUsageReport | null;
   readonly rows: readonly SolvaServerRow[];
   readonly host: SolvaHost | null;
   /** Groups opened or closed by hand, by name. */
   readonly toggled: ReadonlyMap<string | null, boolean>;
   readonly onToggle: (name: string | null, open: boolean) => void;
   readonly onOpen: (id: string) => void;
+  readonly onOpenProvider: (id: string) => void;
 }) {
   const groups = solvaServerGroups(
     rows.filter((row) => host === null || row.server.host === host),
@@ -55,7 +66,13 @@ export function SolvaServerList({
   const firstOpen = groups.findIndex(({ open }) => open);
   return (
     <>
-      <Overview report={report} rows={rows} onOpen={onOpen} />
+      <Overview
+        report={report}
+        usage={usage}
+        rows={rows}
+        onOpen={onOpen}
+        onOpenProvider={onOpenProvider}
+      />
       {groups.map(({ group, open }, index) => (
         <Group
           key={group.name ?? ""}
@@ -77,12 +94,16 @@ export function SolvaServerList({
 
 function Overview({
   report,
+  usage,
   rows,
   onOpen,
+  onOpenProvider,
 }: {
   readonly report: SolvaServersReport;
+  readonly usage: SolvaUsageReport | null;
   readonly rows: readonly SolvaServerRow[];
   readonly onOpen: (id: string) => void;
+  readonly onOpenProvider: (id: string) => void;
 }) {
   const gt = useGT();
   const format = useSolvaFormat();
@@ -136,6 +157,7 @@ function Overview({
         </SolvaServerCard>
       )}
       <SpendingCard report={report} />
+      {usage === null ? null : <RunwayCard usage={usage} onOpen={onOpenProvider} />}
       {attention === null ? null : (
         <AttentionCard row={attention} readAt={solvaReadAt(report.hosts)} onOpen={onOpen} />
       )}
@@ -183,6 +205,42 @@ function SpendingCard({ report }: { readonly report: SolvaServersReport }) {
           )}
         </div>
       </div>
+    </SolvaServerCard>
+  );
+}
+
+function RunwayCard({
+  usage,
+  onOpen,
+}: {
+  readonly usage: SolvaUsageReport;
+  readonly onOpen: (id: string) => void;
+}) {
+  const gt = useGT();
+  const format = useSolvaFormat();
+  const first = solvaFirstToRunOut(solvaProviderRows(usage.providers, usage.days.at(-1) ?? ""));
+  if (first === null) return null;
+  const { provider, balance, runway } = first;
+  const usd = balance.unit === "usd";
+  return (
+    <SolvaServerCard
+      title={
+        <InlineButton className="max-w-full min-w-0" onClick={() => onOpen(provider.id)}>
+          <span className="truncate">{provider.name}</span>
+        </InlineButton>
+      }
+      note={
+        provider.failed ? (
+          <span className="text-warning-foreground">{gt`Read failed`}</span>
+        ) : (
+          gt`First to run out`
+        )
+      }
+      amount={usd ? format.money(balance.amount) : formatSolvaCount(balance.amount, format.locale)}
+      amountClassName={SOLVA_RUNWAY_TEXT[runway.level]}
+      unit={usd ? gt`left` : balance.computed ? gt`credits, calculated` : gt`credits left`}
+    >
+      <SolvaRunwayBar runway={runway} />
     </SolvaServerCard>
   );
 }

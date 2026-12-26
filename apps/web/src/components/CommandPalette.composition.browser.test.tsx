@@ -371,7 +371,9 @@ it("offers the Solva pages first once the local server has its link", async () =
   await page.getByRole("combobox").fill("solva usage");
   await expect.element(page.getByRole("option").first()).toHaveTextContent("Solva usage");
   await userEvent.keyboard("{Enter}");
-  await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/solva-usage"));
+  await vi.waitFor(() =>
+    expect(screen.router!.state.location.href).toBe("/solva-server?view=providers"),
+  );
 
   await act(() => openCommandPalette());
   await page.getByRole("combobox").fill("solva server");
