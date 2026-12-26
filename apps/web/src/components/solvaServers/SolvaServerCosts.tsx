@@ -1,17 +1,21 @@
 import {
   formatSolvaWholeUsd,
-  SOLVA_LAST_WHOLE_DAY,
-  type SolvaServerCostSummary,
-  solvaServerCostSummary,
+  type SolvaCostRow,
+  type SolvaCostSummary,
+  solvaCostSummary,
+  type SolvaPurse,
 } from "@t3tools/client-runtime/solva-servers";
-import type { SolvaHost, SolvaServerCosts, SolvaSpending } from "@t3tools/contracts/solvaServers";
+import { formatSolvaMoney } from "@t3tools/client-runtime/solva-usage";
+import type { SolvaServerCosts, SolvaSpending } from "@t3tools/contracts/solvaServers";
+import type { SolvaUsageReport } from "@t3tools/contracts/solvaUsage";
 import { formatDayShort } from "@t3tools/shared/usageFormat";
 import { part, plural, T, useGT } from "gt-react";
+import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
-import { SOLVA_USAGE_TITLE } from "../solvaUsage/solvaUsageTitle";
 import { InlineButton } from "../ui/button";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { niceScale } from "../usage/UsageProviderChart";
 import {
   SOLVA_HOST,
@@ -23,39 +27,39 @@ import {
 } from "./solvaServerParts";
 
 const MEDIUM = "@max-2xl:hidden";
+/** Text colors, for `bg-current`. */
+const KIND_COLOR = {
+  server: "text-foreground",
+  provider: "text-[#7c68e0] dark:text-[#9887ef]",
+} as const satisfies Record<SolvaCostRow["kind"], string>;
 
 export function SolvaServerCostsView({
   costs,
+  usage,
+  purse,
+  onPurseChange,
   spending,
-  host,
   known,
-  onOpen,
+  onOpenServer,
+  onOpenProvider,
 }: {
   readonly costs: SolvaServerCosts;
+  /** Null when the providers could not be read. */
+  readonly usage: SolvaUsageReport | null;
+  readonly purse: SolvaPurse;
+  readonly onPurseChange: (purse: SolvaPurse) => void;
   readonly spending: SolvaSpending | null;
-  readonly host: SolvaHost | null;
   /** Servers that have a detail to open. */
   readonly known: ReadonlySet<string>;
-  readonly onOpen: (id: string) => void;
+  readonly onOpenServer: (id: string) => void;
+  readonly onOpenProvider: (id: string) => void;
 }) {
   const gt = useGT();
   const format = useSolvaFormat();
-  const summary = solvaServerCostSummary(costs, host);
-  const day = (value: string | undefined) => formatDayShort(value ?? "", format.locale);
-
-  const hostDetail = (entry: SolvaHost) => {
-    if (entry === "azure") {
-      return costs.azureCreditsUsd === null
-        ? gt`Taken from the credits`
-        : gt`Taken from the credits, ${{ amount: formatSolvaWholeUsd(costs.azureCreditsUsd, format.locale) }} left`;
-    }
-    if (spending === null) return gt`Paid by card`;
-    const spent = format.money(spending.spentUsd);
-    const since = format.moment(spending.periodStart, null);
-    return spending.limitUsd === null
-      ? gt`Paid by card, ${{ spent }} since ${{ date: since }}`
-      : gt`Paid by card, ${{ spent }} of ${{ limit: format.limit(spending.limitUsd) }} since ${{ date: since }}`;
-  };
+  const summary = solvaCostSummary(costs, usage, purse);
+  const start = formatDayShort(costs.days[0] ?? "", format.locale);
+  const end = formatDayShort(costs.days.at(-1) ?? "", format.locale);
+  const providers = summary.rows.filter((row) => row.kind === "provider");
 
   return (
     <>
@@ -63,53 +67,144 @@ export function SolvaServerCostsView({
         <div className="flex max-w-105 flex-[1_0_17rem] flex-col gap-2.5">
           <div>
             <p className="text-3xl/9 font-semibold">
-              {format.money(summary.totalUsd, summary.estimated)}
+              {format.money(summary.serversUsd + summary.providersUsd, summary.estimated)}
             </p>
             <p className="text-xs text-muted-foreground">
-              {gt`Servers only, ${{ start: day(costs.days[0]) }} to ${{ end: day(costs.days.at(-1)) }}`}
+              {purse === "paid"
+                ? gt`From your card and prepaid balances, ${{ start }} to ${{ end }}`
+                : gt`From credits and grants, not from your card, ${{ start }} to ${{ end }}`}
             </p>
           </div>
-          {summary.hosts.map((entry) => (
-            <div key={entry.host}>
-              <p className="flex items-center gap-2 text-sm">
-                <HostDot host={entry.host} />
-                <span className="flex-1">{SOLVA_HOST[entry.host].name}</span>
-                <span className="font-medium">{format.money(entry.usd, entry.estimated)}</span>
-              </p>
-              <p className="ps-4 text-xs/4.5 text-muted-foreground">{hostDetail(entry.host)}</p>
-            </div>
+          <Part kind="provider" name={gt`Providers`} amount={format.money(summary.providersUsd)}>
+            {format.list(providers.map((row) => row.name))}
+          </Part>
+          <Part
+            kind="server"
+            name={gt`Servers`}
+            amount={format.money(summary.serversUsd, summary.estimated)}
+          >
+            <ServersPayer costs={costs} spending={spending} purse={purse} />
+          </Part>
+          {summary.francs.map(({ name, weekChf }) => (
+            <p key={name} className="text-xs/4.5 text-muted-foreground">
+              {gt`${{ name }}: ${{ amount: formatSolvaMoney(weekChf, "chf", format.locale) }} in francs, not in the total.`}
+            </p>
           ))}
-          <p className="text-xs/4.5 text-muted-foreground">
-            {gt`AI models are not in these figures: they are in ${{ page: SOLVA_USAGE_TITLE }}.`}
-          </p>
+          {summary.unread.length === 0 && usage !== null ? null : (
+            <p className="text-xs/4.5 text-warning-foreground">
+              {usage === null
+                ? gt`The providers were not read, so the total is too low.`
+                : gt`Not read, so the total may be too low: ${{ providers: format.list(summary.unread) }}.`}
+            </p>
+          )}
         </div>
-        <DailyCosts days={summary.days} />
+        <DailyCosts days={summary.days} purse={purse} onPurseChange={onPurseChange} />
       </section>
       <CostTable
         summary={summary}
-        lastDay={day(costs.days.at(SOLVA_LAST_WHOLE_DAY))}
+        purse={purse}
         known={known}
-        onOpen={onOpen}
+        onOpenServer={onOpenServer}
+        onOpenProvider={onOpenProvider}
       />
     </>
   );
 }
 
-function HostDot({ host }: { readonly host: SolvaHost }) {
-  return <SolvaDot className={cn("bg-current", SOLVA_HOST[host].color)} />;
+function KindDot({ kind }: { readonly kind: SolvaCostRow["kind"] }) {
+  return <SolvaDot className={cn("bg-current", KIND_COLOR[kind])} />;
 }
 
-function DailyCosts({ days }: { readonly days: SolvaServerCostSummary["days"] }) {
+function Part({
+  kind,
+  name,
+  amount,
+  children,
+}: {
+  readonly kind: SolvaCostRow["kind"];
+  readonly name: string;
+  readonly amount: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div>
+      <p className="flex items-center gap-2 text-sm">
+        <KindDot kind={kind} />
+        <span className="flex-1">{name}</span>
+        <span className="font-medium">{amount}</span>
+      </p>
+      <p className="ps-4 text-xs/4.5 text-muted-foreground">{children}</p>
+    </div>
+  );
+}
+
+function ServersPayer({
+  costs,
+  spending,
+  purse,
+}: {
+  readonly costs: SolvaServerCosts;
+  readonly spending: SolvaSpending | null;
+  readonly purse: SolvaPurse;
+}) {
   const gt = useGT();
   const format = useSolvaFormat();
-  const scale = niceScale(Math.max(...days.map((day) => day.totalUsd)), 3, 0.01);
+  if (purse === "credits") {
+    const host = SOLVA_HOST.azure.name;
+    return costs.azureCreditsUsd === null
+      ? host
+      : gt`${{ host }}, ${{ amount: formatSolvaWholeUsd(costs.azureCreditsUsd, format.locale) }} of credits left`;
+  }
+  const host = SOLVA_HOST.railway.name;
+  if (spending === null) return host;
+  const spent = format.money(spending.spentUsd);
+  const date = format.moment(spending.periodStart, null);
+  return spending.limitUsd === null
+    ? gt`${{ host }}, ${{ spent }} since ${{ date }}`
+    : gt`${{ host }}, ${{ spent }} of ${{ limit: format.limit(spending.limitUsd) }} since ${{ date }}`;
+}
+
+function DailyCosts({
+  days,
+  purse,
+  onPurseChange,
+}: {
+  readonly days: SolvaCostSummary["days"];
+  readonly purse: SolvaPurse;
+  readonly onPurseChange: (purse: SolvaPurse) => void;
+}) {
+  const gt = useGT();
+  const format = useSolvaFormat();
+  const scale = niceScale(
+    Math.max(...days.map((day) => day.serversUsd + day.providersUsd)),
+    3,
+    0.01,
+  );
   const share = (usd: number) => (scale.max === 0 ? 0 : (usd / scale.max) * 100);
   return (
     <div className="flex min-w-0 flex-[999_1_30rem] flex-col gap-2">
-      <h2 className="text-sm font-medium">
-        <T>Cost per day</T>
-      </h2>
-      <div className="flex h-55 gap-2 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-medium">
+          <T>Cost per day</T>
+        </h2>
+        <ToggleGroup
+          aria-label={gt`Which money`}
+          variant="segmented"
+          value={[purse]}
+          onValueChange={(next) => {
+            const value = next[0];
+            if (value === "paid" || value === "credits") onPurseChange(value);
+          }}
+        >
+          <Toggle value="paid">
+            <T>Your money</T>
+          </Toggle>
+          <Toggle value="credits">
+            <T>Credits and grants</T>
+          </Toggle>
+        </ToggleGroup>
+      </div>
+      <div className="flex h-50 gap-2 pt-2">
         <div aria-hidden className="relative w-11 shrink-0 @max-2xl:hidden">
           {scale.ticks.map((tick) => (
             <span
@@ -130,17 +225,20 @@ function DailyCosts({ days }: { readonly days: SolvaServerCostSummary["days"] })
             />
           ))}
           <div className="absolute inset-0 grid grid-cols-7">
-            {days.map(({ day, byHost }) => (
+            {days.map(({ day, serversUsd, providersUsd }) => (
               <div
                 key={day}
                 className="mx-auto flex w-14 max-w-[70%] flex-col justify-end gap-0.5 *:first:rounded-t-sm"
               >
-                {(["azure", "railway"] as const).map((host) =>
-                  byHost[host] > 0 ? (
+                {[
+                  { kind: "provider" as const, usd: providersUsd },
+                  { kind: "server" as const, usd: serversUsd },
+                ].map(({ kind, usd }) =>
+                  usd > 0 ? (
                     <div
-                      key={host}
-                      className={cn("min-h-px bg-current", SOLVA_HOST[host].color)}
-                      style={{ height: `${share(byHost[host])}%` }}
+                      key={kind}
+                      className={cn("min-h-px bg-current", KIND_COLOR[kind])}
+                      style={{ height: `${share(usd)}%` }}
                     />
                   ) : null,
                 )}
@@ -153,10 +251,10 @@ function DailyCosts({ days }: { readonly days: SolvaServerCostSummary["days"] })
         aria-label={gt`Cost per day`}
         className="grid grid-cols-7 text-center text-2xs/4 text-muted-foreground @2xl:ps-13"
       >
-        {days.map(({ day, totalUsd }) => (
+        {days.map(({ day, serversUsd, providersUsd }) => (
           <li key={day}>
             <span className="block">{formatDayShort(day, format.locale)}</span>
-            <span className="block">{format.money(totalUsd)}</span>
+            <span className="block">{format.money(serversUsd + providersUsd)}</span>
           </li>
         ))}
       </ol>
@@ -166,34 +264,47 @@ function DailyCosts({ days }: { readonly days: SolvaServerCostSummary["days"] })
 
 function CostTable({
   summary,
-  lastDay,
+  purse,
   known,
-  onOpen,
+  onOpenServer,
+  onOpenProvider,
 }: {
-  readonly summary: SolvaServerCostSummary;
-  readonly lastDay: string;
+  readonly summary: SolvaCostSummary;
+  readonly purse: SolvaPurse;
   readonly known: ReadonlySet<string>;
-  readonly onOpen: (id: string) => void;
+  readonly onOpenServer: (id: string) => void;
+  readonly onOpenProvider: (id: string) => void;
 }) {
   const gt = useGT();
   const format = useSolvaFormat();
   const columns: readonly SolvaColumn[] = [
-    { title: gt`Server`, width: "w-[30%] @max-2xl:w-[46%]" },
-    { title: gt`Paid by`, width: "w-[18%]", className: MEDIUM },
-    { title: lastDay, width: "w-[12%] @max-2xl:w-[27%]", className: "text-end" },
-    { title: gt`7 days`, width: "w-[12%] @max-2xl:w-[27%]", className: "text-end" },
     {
-      title: gt`Per month if left on`,
-      width: "w-[28%]",
-      className: cn("text-end", MEDIUM),
+      title: gt({ context: "column: a server or a provider" })`Name`,
+      width: "w-[30%] @max-2xl:w-[46%]",
     },
+    {
+      title: gt({ context: "column: server or provider" })`Kind`,
+      width: "w-[14%]",
+      className: MEDIUM,
+    },
+    { title: gt`Paid by`, width: "w-[18%]", className: MEDIUM },
+    {
+      title: formatDayShort(summary.lastDay, format.locale),
+      width: "w-[11%] @max-2xl:w-[27%]",
+      className: "text-end",
+    },
+    { title: gt`7 days`, width: "w-[11%] @max-2xl:w-[27%]", className: "text-end" },
+    { title: gt`Per month at this pace`, width: "w-[16%]", className: cn("text-end", MEDIUM) },
   ];
-  const payers = { azure: gt`Azure credits`, railway: gt`Card` };
+  const payer = ({ kind, id }: SolvaCostRow) => {
+    if (purse === "paid") return kind === "server" ? gt`Card` : gt`Prepaid balance`;
+    return kind === "server" || id === "azure" ? gt`Azure credits` : gt`Grant`;
+  };
   return (
     <section className="flex flex-col gap-1.5">
       <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
         <h2 className="text-sm font-medium">
-          <T>By server</T>
+          <T>Highest cost first</T>
         </h2>
         {summary.estimated ? (
           <span className="text-xs/5 text-muted-foreground">
@@ -201,32 +312,39 @@ function CostTable({
           </span>
         ) : null}
       </div>
-      <SolvaTable label={gt`By server`} columns={columns}>
+      <SolvaTable label={gt`Highest cost first`} columns={columns}>
         {summary.rows.map((row) => {
-          const { serverId } = row;
+          const { kind, id } = row;
+          const name =
+            kind === "provider" && id === "azure" ? gt`${{ name: row.name }}, AI models` : row.name;
+          const open =
+            id === null || (kind === "server" && !known.has(id))
+              ? null
+              : () => (kind === "server" ? onOpenServer(id) : onOpenProvider(id));
           return (
-            <tr key={`${row.host} ${serverId ?? row.name}`}>
+            <tr key={`${kind} ${id ?? row.name}`}>
               <th scope="row" className="border-b py-1.5 pe-4 text-start font-normal">
                 <span className="flex min-w-0 items-center gap-2">
-                  <HostDot host={row.host} />
-                  {serverId !== null && known.has(serverId) ? (
-                    <InlineButton className="min-w-0 shrink" onClick={() => onOpen(serverId)}>
+                  <KindDot kind={kind} />
+                  {open === null ? (
+                    <span dir="auto" className="truncate">
+                      {name}
+                    </span>
+                  ) : (
+                    <InlineButton className="min-w-0 shrink" onClick={open}>
                       <span dir="auto" className="truncate">
-                        {row.name}
+                        {name}
                       </span>
                     </InlineButton>
-                  ) : (
-                    <span dir="auto" className="truncate">
-                      {row.name}
-                    </span>
                   )}
                 </span>
               </th>
               <SolvaCell className={cn("text-muted-foreground", MEDIUM)}>
-                {payers[row.host]}
+                {kind === "server" ? gt`Server` : gt`Provider`}
               </SolvaCell>
+              <SolvaCell className={cn("text-muted-foreground", MEDIUM)}>{payer(row)}</SolvaCell>
               <SolvaCell className="text-end">
-                {format.money(row.dailyUsd.at(SOLVA_LAST_WHOLE_DAY) ?? 0, row.estimated)}
+                {format.money(row.lastDayUsd, row.estimated)}
               </SolvaCell>
               <SolvaCell className="text-end">{format.money(row.weekUsd, row.estimated)}</SolvaCell>
               <SolvaCell className={cn("text-end", MEDIUM)}>
@@ -242,6 +360,7 @@ function CostTable({
             <th scope="row" className="truncate border-b py-1.5 ps-4 pe-4 text-start font-normal">
               {gt`${plural({ count: summary.others.count }, { one: part`${{ count: summary.others.count }} other`, other: part`${{ count: summary.others.count }} others` })}`}
             </th>
+            <SolvaCell className={MEDIUM} />
             <SolvaCell className={MEDIUM} />
             <SolvaCell className="text-end">{format.money(summary.others.lastDayUsd)}</SolvaCell>
             <SolvaCell className="text-end">{format.money(summary.others.weekUsd)}</SolvaCell>
