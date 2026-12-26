@@ -5416,8 +5416,12 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),
               Layer.provide(Layer.succeed(IssueService.IssueService, issues)),
               Layer.provide(Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues)),
-              Layer.provide(Layer.succeed(CiRunWatchService.CiRunWatchService, ciRunWatches)),
-              Layer.provide(Layer.succeed(ThreadActionService.ThreadActionService, threadActions)),
+              Layer.provide(
+                Layer.merge(
+                  Layer.succeed(CiRunWatchService.CiRunWatchService, ciRunWatches),
+                  Layer.succeed(ThreadActionService.ThreadActionService, threadActions),
+                ),
+              ),
               Layer.provide(
                 Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
               ),
