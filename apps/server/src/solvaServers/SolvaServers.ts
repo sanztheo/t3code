@@ -157,7 +157,7 @@ const make = Effect.gen(function* () {
   const costs = Effect.fn("SolvaServers.costs")(function* ({
     fresh = false,
   }: SolvaServersReadInput) {
-    const [readings, azureCreditsUsd] = yield* Effect.all(
+    const [readings, azureCreditsUsd, azureModelsDailyUsd] = yield* Effect.all(
       [
         Effect.forEach(
           hosts,
@@ -165,6 +165,7 @@ const make = Effect.gen(function* () {
           { concurrency: "unbounded" },
         ),
         azure.credits(fresh),
+        azure.models(fresh),
       ],
       { concurrency: "unbounded" },
     );
@@ -173,6 +174,7 @@ const make = Effect.gen(function* () {
       days: costDays(yield* Clock.currentTimeMillis),
       rows: readings.flatMap(({ reading }) => reading.value ?? []),
       azureCreditsUsd,
+      azureModelsDailyUsd,
     };
   });
 

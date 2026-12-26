@@ -443,10 +443,14 @@ it.effect("dates a crash from the crash, even of a version delivered days ago", 
 
 it.effect("counts the hours that Azure has not billed yet at the public price", () => {
   const world = makeWorld();
-  world.bill = [[3, 20260309, machineId("voice-1"), "microsoft.compute/virtualmachines"]];
+  world.bill = [
+    [3, 20260309, machineId("voice-1"), "microsoft.compute/virtualmachines"],
+    [2, 20260309, "/subscriptions/s/accounts/models", "Microsoft.CognitiveServices/accounts"],
+  ];
   return withServers(world, (servers) =>
     Effect.gen(function* () {
-      const { rows } = yield* servers.costs({});
+      const { rows, azureModelsDailyUsd } = yield* servers.costs({});
+      expect(azureModelsDailyUsd).toEqual([0, 0, 0, 0, 0, 2, 0]);
       expect(rows).toEqual([
         expect.objectContaining({
           name: "voice-1",

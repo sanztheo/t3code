@@ -185,12 +185,15 @@ export const SolvaServerCosts = Schema.Struct({
       dailyUsd: DailyUsd,
       /** Its host has billed nothing yet: hours on at the public price. */
       estimated: Schema.Boolean,
-      /** Left on for 30 days; null when it is gone. */
-      monthUsd: Schema.NullOr(Schema.Finite),
     }),
   ),
   /** Prepaid credits that pay for Azure; null when they could not be read. */
   azureCreditsUsd: Schema.NullOr(Schema.Finite),
+  /**
+   * AI models on Azure, in no row; null when the bill could not be read. Solva usage gives Azure's
+   * whole bill, servers included, so adding that to the rows would count the servers twice.
+   */
+  azureModelsDailyUsd: Schema.NullOr(DailyUsd),
 });
 export type SolvaServerCosts = typeof SolvaServerCosts.Type;
 
