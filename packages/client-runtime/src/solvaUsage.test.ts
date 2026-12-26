@@ -5,10 +5,8 @@ import {
   formatSolvaActivity,
   formatSolvaCount,
   formatSolvaMoney,
-  solvaActivityCards,
-  solvaBalanceCards,
-  solvaCost,
-  solvaCostBins,
+  solvaFirstToRunOut,
+  solvaProviderRows,
   solvaRunway,
 } from "./solvaUsage.ts";
 
@@ -73,7 +71,7 @@ it.each([
 });
 
 it("puts the unread first, then the first to run out, and providers without a balance last", () => {
-  const cards = solvaBalanceCards(
+  const rows = solvaProviderRows(
     [
       provider("no-balance", { cost: cost("usd", flat(1)) }),
       provider("idle", { balance: balance({ perDay: 0 }) }),
@@ -85,95 +83,15 @@ it("puts the unread first, then the first to run out, and providers without a ba
     ],
     TODAY,
   );
-  expect(cards.map((card) => card.provider.id)).toEqual([
+  expect(rows.map((row) => row.provider.id)).toEqual([
     "unread",
     "early",
     "late",
     "idle",
     "no-balance",
   ]);
-});
-
-const report = {
-  days: DAYS,
-  providers: [
-    provider("small", { cost: cost("usd", flat(1)) }),
-    provider("big", {
-      cost: cost(
-        "usd",
-        DAYS.map((_, index) => (index === 29 ? 60 : 1)),
-      ),
-    }),
-    provider("swiss", { cost: cost("chf", flat(1000)) }),
-    provider("grant", { cost: cost("usd", flat(500), "grant") }),
-  ],
-};
-
-it("adds dollars only, and keeps grants out of what the prepaid balances paid", () => {
-  const prepaid = solvaCost(report, "balance", 7);
-  expect(prepaid).toMatchObject({
-    total: 73,
-    highestDay: { day: TODAY, value: 61 },
-    last7Days: 73,
-    previous7Days: 14,
-  });
-  expect(prepaid.dollars.map((row) => [row.provider.id, row.total])).toEqual([
-    ["big", 66],
-    ["small", 7],
-  ]);
-  expect(prepaid.francs.map((row) => [row.provider.id, row.total, row.share])).toEqual([
-    ["swiss", 7000, null],
-  ]);
-  expect(solvaCost(report, "grant", 30).total).toBe(15_000);
-});
-
-it("cuts the period into weeks that start on Monday", () => {
-  const { dollars } = solvaCost(report, "balance", 30);
-  const weeks = solvaCostBins(DAYS, dollars, 30, "week");
-  expect(weeks.map((week) => `${week.from} ${week.to} ${week.total}`)).toEqual([
-    "2026-12-21 2026-12-22 63",
-    "2026-12-14 2026-12-20 14",
-    "2026-12-07 2026-12-13 14",
-    "2026-11-30 2026-12-06 14",
-    "2026-11-23 2026-11-29 14",
-  ]);
-  expect(solvaCostBins(DAYS, dollars, 7, "week").at(-1)).toMatchObject({
-    from: "2026-12-16",
-    to: "2026-12-20",
-  });
-  expect(solvaCostBins(DAYS, dollars, 7, "day")).toHaveLength(7);
-});
-
-it("groups usage by unit, the busiest first", () => {
-  const usage = (unit: "tokens" | "hours" | "minutes" | "credits", value: number) => ({
-    usage: {
-      unit,
-      daily: flat(value),
-      events: [{ unit: "requests" as const, daily: flat(2) }],
-    },
-  });
-  const cards = solvaActivityCards(
-    [
-      provider("credits", usage("credits", 900)),
-      provider("quiet", usage("tokens", 1)),
-      provider("unread", { failed: true }),
-      provider("busy", usage("tokens", 5)),
-      provider("audio", usage("hours", 9)),
-    ],
-    7,
-  );
-  expect(cards.map((card) => card.provider.id)).toEqual([
-    "busy",
-    "quiet",
-    "audio",
-    "credits",
-    "unread",
-  ]);
-  expect(cards[0]).toMatchObject({
-    total: 35,
-    peak: 5,
-    events: [{ unit: "requests", total: 14 }],
-  });
+  expect(solvaFirstToRunOut(rows)?.provider.id).toBe("early");
+  expect(solvaFirstToRunOut(rows.slice(3))).toBeNull();
 });
 
 it("prints amounts without hiding a small one or a large one's unit", () => {
