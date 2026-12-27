@@ -21,6 +21,28 @@ class ReleaseNotesTest(unittest.TestCase):
                 [("new", "fix(web): show totals")],
             )
 
+    def test_a_change_undone_before_the_build_is_not_announced_as_build_194_did(self):
+        reland = ("e", "feat: agents can see usage limits (#66900)")
+        fix = ("c", "fix(web): undo keeps the caret (#66700)")
+        kept = ("d", "revert: keep agent feedback in Labs and off by default (#59831)")
+        self.assertEqual(
+            list(notes.without_reverted([
+                reland,
+                ("b", "revert: agents can see usage limits when you allow it (#66778) (#66815)"),
+                fix,
+                ("a", "feat: agents can see usage limits when you allow it (#66778)"),
+                kept,
+            ])),
+            [reland, fix, kept],
+        )
+        shipped = ("a", "feat(web): files (#1)")
+        self.assertEqual(
+            list(notes.without_reverted([
+                ("c", 'Revert "revert: files (#1) (#2)" (#3)'), ("b", "revert: files (#1) (#2)"), shipped,
+            ])),
+            [shipped],
+        )
+
     def test_leaving_out_every_change_is_not_reported_as_no_change(self):
         self.assertEqual(notes.translated_highlights('["", ""]', 2), notes.UNTRANSLATED)
 
