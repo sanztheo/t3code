@@ -63,6 +63,20 @@ def fork_changes_since(previous_upstream, previous_arbre, upstream, arbre):
             yield sha, key[2]
 
 
+def without_reverted(changes):
+    """Drop each revert that names the pull request it undoes, and that request; newest first."""
+    undone = set()
+    for sha, subject in changes:
+        *named, own = re.findall(r"#(\d+)", subject) or [None]
+        if own in undone:
+            continue
+        if named and re.match(r"revert\b", subject, re.IGNORECASE):
+            # Undoing a revert brings the first change back, so only the revert itself is undone.
+            undone.update(named[-1:] if len(re.findall("revert", subject, re.IGNORECASE)) > 1 else named)
+            continue
+        yield sha, subject
+
+
 def desktop_subject(subject, *, fork=False):
     match = COMMIT.match(subject)
     if not match:
@@ -288,7 +302,7 @@ def main():
         elif desktop_subject(subject, fork=True):
             fork_changes.append(subject)
     desktop_changes = fork_changes + [
-        subject for _, subject in upstream_changes if desktop_subject(subject)
+        subject for _, subject in without_reverted(upstream_changes) if desktop_subject(subject)
     ]
     summary = summarize(list(dict.fromkeys(desktop_changes)), "" if fork_changes else official)
     print(combine_notes(authored, summary))
