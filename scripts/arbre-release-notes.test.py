@@ -143,7 +143,23 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertTrue(notes.valid_highlight("Les heures d'utilisation restent distinctes."))
         self.assertFalse(notes.desktop_subject("perf(test): single-file test runs (#45941)"))
 
+    def test_rejects_the_chinese_lines_build_204_published(self):
+        for line in [
+            "ChatGPT连接建议切换到Codex命令行界面.",
+            "Status.t3.codes提供Slack和饲料阅读器的更新源.",
+            "Shift+上箭头选择消息中第一个带有复选框的行.",
+            "Prevent sidebar Select All from highlighting everything.",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(notes.valid_highlight(line))
+        self.assertTrue(notes.valid_highlight("L’icône n’a plus de cadre gris."))
+        self.assertFalse(notes.desktop_subject("feat(status): a feed for Slack (#67667)"))
+
     def test_translation_sources_have_no_commit_wrapper_or_example(self):
+        self.assertEqual(
+            notes.translation_sources(["fix(web): [Bug Hunter] keep the draft (#1)"], ""),
+            ["keep the draft"],
+        )
         self.assertEqual(
             notes.translation_sources(["fix(web): keep numbered lists (#44318)"], ""),
             ["keep numbered lists"],
