@@ -16,7 +16,7 @@ NO_CHANGES = "Aucun changement visible dans l’application de bureau."
 UNTRANSLATED = "Les changements de cette version sont listés sur sa page GitHub."
 COMMIT = re.compile(r"^(\w+)(?:\(([^)]+)\))?!?:")
 # Scopes that ship outside the desktop app: mobile clients and the marketing site.
-NOT_DESKTOP = {"mobile", "mobile-nitro", "android", "ios", "expo", "marketing", "release"}
+NOT_DESKTOP = {"mobile", "mobile-nitro", "android", "ios", "expo", "marketing", "release", "status"}
 INTERNAL = {
     "arbre", "build", "ci", "chore", "deps", "docs", "effect-acp", "refactor", "scripts", "skills",
     "style", "task-cache", "test", "metrics", "evals", "bench", "infra",
@@ -30,6 +30,13 @@ MAX_HIGHLIGHTS = 7
 # Translations that fail the format check are dropped, so a few spare sources replace them.
 MAX_SOURCES = 10
 SHA = r"[0-9a-f]{40}"
+# Left free, the pinned model answered build 204 in Chinese. llama.cpp turns this into a grammar.
+FRENCH_LINE = r"^[A-Za-z0-9À-ÖØ-öø-ÿŒœ’«»… ,.;:!?()/%$+&'-]{10,220}$"
+FRENCH_WORD = re.compile(
+    r"\b(?:le|la|les|un|une|des|du|de|au|aux|en|et|est|sont|ne|pas|plus|pour|dans|sur|avec|sans|par|que|qui"
+    r"|vous|votre|vos|se|son|sa|ses)\b|\b[ldnscj]['’]|\bqu['’]",
+    re.IGNORECASE,
+)
 
 
 def run(*args, **kwargs):
@@ -165,11 +172,12 @@ def summarize(changes, official):
             "Chaque phrase dit ce qui change, au présent, jamais à l’impératif. "
             "Réponds uniquement avec un tableau JSON de phrases françaises."
         )
-        prompt.write_text("\n".join(f"{index}. {text}" for index, text in enumerate(selected, start=1)))
+        lines = "\n".join(f"{index}. {text}" for index, text in enumerate(selected, start=1))
+        prompt.write_text(f"Traduis chaque ligne en français :\n\n{lines}\n\nRéponds en français.")
         cli = next(work.rglob("llama-completion"))
         schema = json.dumps({
             "type": "array", "minItems": len(selected), "maxItems": len(selected),
-            "items": {"type": "string", "minLength": 10},
+            "items": {"type": "string", "pattern": FRENCH_LINE},
         })
         output = run(
             str(cli), "--model", str(model), "--conversation", "--single-turn",
@@ -214,7 +222,7 @@ def translation_sources(changes, official):
         if not OTHER_PLATFORMS.search(item)
     ]
     return [
-        re.sub(r"\s+\(#\d+\)$", "", COMMIT.sub("", subject).strip()).replace("**", "")
+        re.sub(r"\s+\(#\d+\)$|^\[Bug Hunter\]\s*", "", COMMIT.sub("", subject).strip()).replace("**", "")
         for subject in (official_items[:MAX_HIGHLIGHTS] or select_changes(changes))
     ]
 
@@ -225,6 +233,8 @@ def valid_highlight(line):
         and 10 <= len(line) <= 220
         # Underscores and double dashes mark tool, field or flag names, not user-facing words.
         and not re.search(r"[\r\n<>`{}_]|--|https?://|\b[0-9a-f]{7,40}\b|#\d+|(?:upstream-main|arbre):", line)
+        and re.fullmatch(FRENCH_LINE, line) is not None
+        and FRENCH_WORD.search(line) is not None
         # The pinned model often starts with a verb ("ignorer la notification…"), so any word does.
         and re.match(r"[^\W\d_]", line) is not None
         and not re.search(
