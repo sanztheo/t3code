@@ -57,6 +57,8 @@ import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
+import * as EventSink from "./EventSink.ts";
+import { ensureTokenTotals } from "./ThreadTokenTotals.ts";
 import {
   buildBoundedThreadProjection,
   decodeThreadHistoryCursor,
@@ -90,6 +92,7 @@ import {
   threadCreatedEvent,
   turnItemUpdatedEvent,
 } from "../../testkit/PersistenceFixtures.ts";
+import { makePersistenceLayers } from "../../testkit/PersistenceLayers.ts";
 
 declare module "node:sqlite" {
   interface StatementSync {
@@ -16115,3 +16118,56 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       }),
   );
 });
+
+it.effect("a turn's usage update keeps its own payload, and a start restores a misfiled one", () =>
+  Effect.gen(function* () {
+    const sink = yield* EventSink.EventSinkV2;
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    const now = DateTime.makeUnsafe("2026-12-31T14:00:00.000Z");
+    const threadId = ThreadId.make("thread:turn-payload");
+    const turn = {
+      id: ProviderTurnId.make("provider-turn:turn-payload"),
+      providerThreadId: ProviderThreadId.make("provider-thread:turn-payload"),
+      nodeId: NodeId.make("node:turn-payload"),
+      runAttemptId: RunAttemptId.make("attempt:turn-payload"),
+      nativeTurnRef: null,
+      ordinal: 1,
+      status: "running" as const,
+      startedAt: now,
+      completedAt: null,
+      tokenUsage: { usedTokens: 1200, updatedAt: "2026-12-31T14:00:00.000Z" },
+    };
+    yield* sink.write({
+      events: [threadCreatedEvent("event:turn-payload:thread", makeThread(threadId, now))],
+    });
+    yield* sink.write({
+      events: [
+        {
+          id: EventId.make("event:turn-payload:usage"),
+          type: "provider-turn.updated",
+          threadId,
+          occurredAt: now,
+          payload: turn,
+        },
+      ],
+    });
+    const storedTurns = store
+      .getThreadProjection(threadId)
+      .pipe(Effect.map((projection) => projection.providerTurns));
+    assert.deepStrictEqual(yield* storedTurns, [turn]);
+
+    for (const misfiled of [
+      '{"id":"turn-item:other","type":"command_execution"}',
+      '{"id":"provider-turn:other","status":"completed"}',
+    ]) {
+      yield* sql`
+        UPDATE orchestration_v2_projection_provider_turns
+        SET payload_json = ${misfiled}
+        WHERE provider_turn_id = ${turn.id}
+      `;
+      yield* ensureTokenTotals(sql);
+      assert.deepStrictEqual(yield* storedTurns, [turn]);
+    }
+  }).pipe(Effect.provide(makePersistenceLayers().layerAll)),
+);

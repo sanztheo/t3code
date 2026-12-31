@@ -285,9 +285,52 @@ export const markTurnCounted = (sql: SqlClient.SqlClient, providerTurnId: string
   `;
 
 /**
+ * Builds up to 0.1.19-nightly.20261231.209 could store another event's payload in a turn's row,
+ * after which its thread refused every message and Stop. The turn's own payload is still in its
+ * latest event. Returns how many rows it restored.
+ */
+const restoreMisfiledTurns = Effect.fn("ThreadTokenTotals.restoreMisfiledTurns")(function* (
+  sql: SqlClient.SqlClient,
+) {
+  // The prefix check spares parsing every stored turn at each start.
+  const misfiled = yield* sql<{
+    readonly provider_turn_id: string;
+    readonly payload_json: string | null;
+  }>`
+    SELECT turn.provider_turn_id, (
+      SELECT event.payload_json
+      FROM orchestration_events AS event
+        INDEXED BY idx_orchestration_events_agent_stream_sequence
+      WHERE event.stream_id = turn.thread_id
+        AND event.application_event_version = 2
+        AND event.aggregate_kind = 'thread'
+        AND event.event_type = 'provider-turn.updated'
+        AND json_extract(event.payload_json, '$.id') = turn.provider_turn_id
+      ORDER BY event.sequence DESC
+      LIMIT 1
+    ) AS payload_json
+    FROM orchestration_v2_projection_provider_turns AS turn
+    WHERE substr(turn.payload_json, 1, length(turn.provider_turn_id) + 8)
+        <> '{"id":"' || turn.provider_turn_id || '"'
+      AND json_extract(turn.payload_json, '$.id') IS NOT turn.provider_turn_id
+  `;
+  let restored = 0;
+  for (const turn of misfiled) {
+    if (turn.payload_json === null) continue;
+    yield* sql`
+      UPDATE orchestration_v2_projection_provider_turns
+      SET payload_json = ${turn.payload_json}
+      WHERE provider_turn_id = ${turn.provider_turn_id}
+    `;
+    restored += 1;
+  }
+  return restored;
+});
+
+/**
  * Creates the tables and fills them from the turns already projected. A later start refills them
  * only when provider turns appeared that the totals never counted, such as turns an older build,
- * which lacks this patch, projected on the same database.
+ * which lacks this patch, projected on the same database, or when a misfiled turn was restored.
  */
 export const ensureTokenTotals = Effect.fn("ThreadTokenTotals.ensure")(function* (
   sql: SqlClient.SqlClient,
@@ -311,6 +354,7 @@ export const ensureTokenTotals = Effect.fn("ThreadTokenTotals.ensure")(function*
       yield* sql`
         CREATE TABLE IF NOT EXISTS ${sql(SEEN_TURNS_TABLE)} (turn_rowid INTEGER NOT NULL)
       `;
+      const restored = projected.length === 0 ? 0 : yield* restoreMisfiledTurns(sql);
       const latest =
         projected.length === 0
           ? 0
@@ -320,7 +364,7 @@ export const ensureTokenTotals = Effect.fn("ThreadTokenTotals.ensure")(function*
       const seen = (yield* sql<{ readonly turn_rowid: number }>`
         SELECT turn_rowid FROM ${sql(SEEN_TURNS_TABLE)}
       `)[0];
-      if (seen?.turn_rowid === latest) return;
+      if (restored === 0 && seen?.turn_rowid === latest) return;
       yield* clearTokenTotals(sql);
       if (projected.length > 0) yield* backfill(sql);
       yield* sql`DELETE FROM ${sql(SEEN_TURNS_TABLE)}`;
