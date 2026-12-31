@@ -1667,7 +1667,8 @@ export const projectionReadsStoredRow = (event: OrchestrationV2DomainEvent) =>
   event.type === "thread.visit-recorded" ||
   (event.type === "provider-thread.updated" &&
     pendingBackgroundTasksNeedStamps(event.payload.pendingBackgroundTasks ?? [])) ||
-  (event.type === "provider-turn.updated" && event.payload.tokenUsage === undefined);
+  // arbre: always, since the token totals read the turn's previous spend and write at once.
+  event.type === "provider-turn.updated";
 
 /** The projection stamps what adapters leave out of the tasks it stores. */
 const pendingBackgroundTasksNeedStamps = (
