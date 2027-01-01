@@ -58,6 +58,9 @@ const pageOf = <S extends Schema.Constraint>(item: S) =>
     nextLink: Schema.optionalKey(Schema.NullOr(Schema.String)),
   });
 const Disk = Schema.Struct({
+  name: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** Azure leaves it out while the machine is off. */
+  diskSizeGB: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
   managedDisk: Schema.optionalKey(Schema.Struct({ id: Schema.optionalKey(Schema.String) })),
 });
 const Machine = Schema.Struct({
@@ -162,6 +165,12 @@ const Bill = Schema.Struct({
   }),
 });
 const Resource = Schema.Struct({ id: Schema.String });
+const NamedResource = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  type: Schema.String,
+  location: Schema.String,
+});
 const Balance = Schema.Struct({
   properties: Schema.Struct({
     balanceSummary: Schema.Struct({
@@ -191,6 +200,7 @@ const decodeSizes = decoder(pageOf(Size));
 const decodePrices = decoder(PriceList);
 const decodeBill = decoder(Bill);
 const decodeResources = decoder(pageOf(Resource));
+const decodeNamedResources = decoder(pageOf(NamedResource));
 const decodeBalance = decoder(Balance);
 const decodeLog = decoder(pageOf(LogEntry));
 
@@ -198,7 +208,7 @@ type Decode<A> = (text: string) => Effect.Effect<A, Schema.SchemaError>;
 
 interface AzureServer extends HostServer {
   readonly created: number | null;
-  readonly disks: ReadonlyArray<string>;
+  readonly diskIds: ReadonlyArray<string>;
   readonly hourUsd: number | null;
   readonly cpuSeries: DaySeries | null;
   readonly memorySeries: DaySeries | null;
@@ -219,6 +229,10 @@ const powerOf = ({ properties }: typeof Status.Type) =>
     ?.find(({ code }) => code.startsWith("PowerState/"))
     ?.code.slice("PowerState/".length) ?? null;
 const sizeOf = ({ properties }: Machine) => properties.hardwareProfile.vmSize.toLowerCase();
+
+/** Parts of a machine, its network and its alerts, which would only repeat the servers. */
+const PART_OF_A_SERVER =
+  /^microsoft\.(?:compute|network|insights|managedidentity|web\/serverfarms)(?:\/|$)/;
 
 const lastSegment = (id: string) => id.slice(id.lastIndexOf("/") + 1);
 
@@ -628,12 +642,36 @@ export const make = Effect.gen(function* () {
             : { usd: round((quartersOn(measured.cpu).length / 4) * hourUsd), estimated: true },
         runs: true,
         created,
-        disks: [osDisk, ...dataDisks].flatMap((disk) => disk?.managedDisk?.id?.toLowerCase() ?? []),
+        disks: [{ ...osDisk, name: "/" }, ...dataDisks].flatMap(({ name, diskSizeGB }) =>
+          name && diskSizeGB ? [{ name, usedGb: null, totalGb: diskSizeGB }] : [],
+        ),
+        diskIds: [osDisk, ...dataDisks].flatMap(
+          (disk) => disk?.managedDisk?.id?.toLowerCase() ?? [],
+        ),
         hourUsd,
         cpuSeries,
         memorySeries,
       };
     });
+  });
+
+  const readOthers = Effect.fn("SolvaServers.readAzureOthers")(function* () {
+    const found = yield* pages(
+      decodeNamedResources,
+      `${yield* subscription}/resources?api-version=2021-04-01`,
+    );
+    return found
+      .map(({ id, name, type, location }) => ({
+        id: id.toLowerCase(),
+        name,
+        type: type.toLowerCase(),
+        place: /\/resourcegroups\/([^/]+)/i.exec(id)?.[1]?.toLowerCase() ?? "",
+        region: location,
+      }))
+      .filter(({ type }) => !PART_OF_A_SERVER.test(type))
+      .toSorted(
+        (left, right) => left.type.localeCompare(right.type) || left.name.localeCompare(right.name),
+      );
   });
 
   const readBill = Effect.fn("SolvaServers.readAzureBill")(function* () {
@@ -734,6 +772,7 @@ export const make = Effect.gen(function* () {
   });
 
   const servers = yield* keep(readServers());
+  const others = yield* keep(readOthers());
   const bill = yield* keep(readBill());
   const credits = yield* keep(readCredits());
   const activity = yield* keep(readActivity());
@@ -788,6 +827,11 @@ export const make = Effect.gen(function* () {
   };
   return {
     reader,
+    others: (fresh: boolean) =>
+      Effect.map(
+        optional(others.read(fresh ? 0 : 5 * MINUTE, HOUR)),
+        (reading) => reading?.value ?? null,
+      ),
     credits: (fresh: boolean) =>
       Effect.map(
         optional(credits.read(fresh ? 15 * MINUTE : 4 * HOUR)),
@@ -826,7 +870,7 @@ const costRows = (
   const billed = Map.groupBy(lines, ({ resourceId }) => {
     const id = serverId(resourceId);
     return (
-      servers.find((server) => server.id === id || server.disks.includes(resourceId)) ??
+      servers.find((server) => server.id === id || server.diskIds.includes(resourceId)) ??
       namedIn(lastSegment(resourceId), servers) ??
       (lastSegment(resourceId) || "Azure")
     );

@@ -31,6 +31,12 @@ const Catalogue = Schema.Struct({
       byServer: Schema.optionalKey(Schema.NonEmptyArray(Schema.String)),
     }),
   ),
+  disks: Schema.optionalKey(
+    Schema.Struct({
+      /** Prints how full the disks are, as a JSON object of server names and lists of disks. */
+      command: Schema.NonEmptyArray(Schema.String),
+    }),
+  ),
 });
 export type Catalogue = typeof Catalogue.Type;
 

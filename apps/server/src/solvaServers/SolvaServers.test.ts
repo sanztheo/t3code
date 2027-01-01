@@ -40,6 +40,8 @@ const makeWorld = () => ({
   deployments: [] as unknown[],
   volumes: [] as unknown[],
   calls: "",
+  disks: "{}",
+  resources: [] as unknown[],
   urls: [] as string[],
 });
 type World = ReturnType<typeof makeWorld>;
@@ -77,11 +79,16 @@ const azureAnswer = (world: World, url: URL) => {
           vmId: name,
           timeCreated: "2026-01-01T00:00:00Z",
           hardwareProfile: { vmSize: "Standard_D8" },
+          storageProfile: {
+            osDisk: { name: `${name}_OsDisk`, diskSizeGB: 64 },
+            dataDisks: [{ name: `${name}-data`, diskSizeGB: 256 }],
+          },
           instanceView: { statuses: [{ code: `PowerState/${power}` }] },
         },
       })),
     };
   }
+  if (path.endsWith("/resources")) return { value: world.resources };
   if (path.endsWith("/alerts")) return { value: world.alerts };
   if (path.endsWith("/management/values")) {
     return { value: url.search.includes("Failed") ? [] : world.log };
@@ -207,6 +214,7 @@ const withServers = <A, E>(
           );
         }
         if (command === "calls") return ran(world.calls);
+        if (command === "disks") return ran(world.disks);
         return world.railwaySignedOut
           ? ran(`Unauthorized. Please login with railway login ${TOKEN}`, 1)
           : ran(JSON.stringify({ data: railwayAnswer(world, stdin) }));
@@ -386,6 +394,49 @@ it.effect("shows the calls of each server it can count, and none when the count 
     { activeCalls: { command: ["other"], byServer: ["calls"] } },
   );
 });
+
+it.effect(
+  "lists every disk of a machine, how full those it can read are, and the rest of Azure",
+  () => {
+    const world = makeWorld();
+    world.machines.push({ name: "bench", power: "running", cpu: [] });
+    world.disks = '{"bench": [{"name": "/data", "usedGb": 250, "totalGb": 256}]}';
+    const resource = (type: string, name: string) => ({
+      id: `/subscriptions/sub/resourceGroups/Acme/providers/${type}/${name}`,
+      name,
+      type,
+      location: "northeurope",
+    });
+    world.resources = [
+      resource("Microsoft.Compute/disks", "bench-data"),
+      resource("Microsoft.Network/publicIPAddresses", "bench-ip"),
+      resource("Microsoft.KeyVault/vaults", "secrets"),
+      resource("Microsoft.New/things", "unheard-of"),
+    ];
+    return withServers(
+      world,
+      (servers) =>
+        Effect.gen(function* () {
+          const report = yield* servers.read({});
+          expect(report.servers.map(({ name, disks }) => [name, disks])).toEqual([
+            ["bench", [{ name: "/data", usedGb: 250, totalGb: 256 }]],
+            [
+              "voice-1",
+              [
+                { name: "/", usedGb: null, totalGb: 64 },
+                { name: "voice-1-data", usedGb: null, totalGb: 256 },
+              ],
+            ],
+          ]);
+          expect(report.others?.map(({ name, type, place }) => [name, type, place])).toEqual([
+            ["secrets", "microsoft.keyvault/vaults", "acme"],
+            ["unheard-of", "microsoft.new/things", "acme"],
+          ]);
+        }),
+      { disks: { command: ["disks"] } },
+    );
+  },
+);
 
 it.effect("refuses the detail of a server it did not list, without asking a host for it", () => {
   const world = makeWorld();

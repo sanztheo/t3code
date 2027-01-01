@@ -49,6 +49,14 @@ const KEPT_FOR = 20 * SECOND;
 const COUNTED_FOR = 45 * SECOND;
 
 const CallCount = Schema.fromJsonString(Schema.Int);
+const DisksByServer = Schema.fromJsonString(
+  Schema.Record(
+    Schema.String,
+    Schema.Array(
+      Schema.Struct({ name: Schema.String, usedGb: Schema.Finite, totalGb: Schema.Finite }),
+    ),
+  ),
+);
 const CallsByServer = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Int));
 
 const hostReading = <A>({ host }: HostReader, { readAt, failure }: Reading<A>) => ({
@@ -61,11 +69,14 @@ const named = (
   server: HostServer,
   catalogue: Catalogue.Catalogue,
   callsByServer: typeof CallsByServer.Type | null,
+  disksByServer: typeof DisksByServer.Type | null,
 ) => {
   const line = Catalogue.lineOf(catalogue, server);
   const calls = callsByServer?.[server.name];
+  const disks = disksByServer?.[server.name];
   return {
     ...server,
+    ...(disks === undefined ? {} : { disks }),
     ...(calls === undefined ? {} : { calls }),
     rank: line?.rank ?? Number.MAX_SAFE_INTEGER,
     group: line?.group.name ?? null,
@@ -102,23 +113,40 @@ const make = Effect.gen(function* () {
           ? Effect.void
           : Effect.forkChild(kept.read(COUNTED_FOR), { startImmediately: true });
       },
-      recent: (now: number) => {
+      /** Waits for the first figures, but never long enough to hold the servers back. */
+      wait: Effect.suspend(() =>
+        line.length === 0
+          ? Effect.void
+          : kept.read(COUNTED_FOR, 5 * MINUTE).pipe(Effect.timeoutOption("6 seconds")),
+      ),
+      recent: (now: number, maxAge = 2 * MINUTE) => {
         const { value, readAt } = kept.last();
-        return line.length > 0 && readAt !== null && now - readAt < 2 * MINUTE ? value : null;
+        return line.length > 0 && readAt !== null && now - readAt < maxAge ? value : null;
       },
     };
   });
   const calls = yield* counter(CallCount);
   const callsByServer = yield* counter(CallsByServer);
+  const disksByServer = yield* counter(DisksByServer);
 
   const read = Effect.fn("SolvaServers.read")(function* ({ fresh }: SolvaServersReadInput) {
     const catalogue = yield* readCatalogue();
     yield* calls.start(catalogue.activeCalls?.command);
     yield* callsByServer.start(catalogue.activeCalls?.byServer);
-    const readings = yield* Effect.forEach(
-      hosts,
-      (host) =>
-        host.servers.read(fresh ? 0 : KEPT_FOR).pipe(Effect.map((reading) => ({ host, reading }))),
+    yield* disksByServer.start(catalogue.disks?.command);
+    const [readings, others] = yield* Effect.all(
+      [
+        Effect.forEach(
+          hosts,
+          (host) =>
+            host.servers
+              .read(fresh ? 0 : KEPT_FOR)
+              .pipe(Effect.map((reading) => ({ host, reading }))),
+          { concurrency: "unbounded" },
+        ),
+        azure.others(fresh ?? false),
+        disksByServer.wait,
+      ],
       { concurrency: "unbounded" },
     );
     const now = yield* Clock.currentTimeMillis;
@@ -127,13 +155,21 @@ const make = Effect.gen(function* () {
       groups: (catalogue.groups ?? []).map(({ name, collapsed = false }) => ({ name, collapsed })),
       servers: readings
         .flatMap(({ reading }) => reading.value?.servers ?? [])
-        .map((server) => named(server, catalogue, callsByServer.recent(now)))
+        .map((server) =>
+          named(
+            server,
+            catalogue,
+            callsByServer.recent(now),
+            disksByServer.recent(now, 5 * MINUTE),
+          ),
+        )
         .toSorted(
           (left, right) =>
             left.rank - right.rank ||
             left.place.localeCompare(right.place) ||
             left.name.localeCompare(right.name, undefined, { numeric: true }),
         ),
+      ...(others === null ? {} : { others }),
       spending: readings.flatMap(({ reading }) => reading.value?.spending ?? [])[0] ?? null,
       activeCalls: calls.recent(now),
     };

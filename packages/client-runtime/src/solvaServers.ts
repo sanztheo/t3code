@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/global-date -- plain arithmetic on given instants, and the device's own calendar day
 import type {
+  SolvaDisk,
   SolvaHost,
   SolvaServer,
   SolvaServerCosts,
@@ -26,6 +27,8 @@ const SOLVA_HOSTS = ["azure", "railway"] as const satisfies readonly SolvaHost[]
 export type SolvaServerStatus =
   | SolvaServerState
   | "busy"
+  /** It runs, and one of its disks has almost no room left. */
+  | "full"
   /** A disk that no server uses. */
   | "disk"
   /** Its host did not answer: everything known of it is old. */
@@ -37,6 +40,8 @@ export interface SolvaServerRow {
   /** 0 to 1 of its size; null when the size or the use is not known. */
   readonly cpuShare: number | null;
   readonly memoryShare: number | null;
+  /** The fullest of its disks; null when no use is known. */
+  readonly disk: SolvaDiskUse | null;
   /** What keeps a busy server busy. */
   readonly load: {
     readonly by: "cpu" | "memory";
@@ -44,6 +49,23 @@ export interface SolvaServerRow {
     readonly since: string | null;
   } | null;
 }
+
+export interface SolvaDiskUse {
+  /** Null for the only disk of a database. */
+  readonly name: string | null;
+  readonly usedGb: number;
+  readonly totalGb: number;
+}
+
+const diskUses = ({ storage, disks = [] }: SolvaServer): readonly SolvaDiskUse[] =>
+  storage !== null
+    ? [{ name: null, usedGb: storage.usedGb, totalGb: storage.totalGb }]
+    : disks.flatMap(({ name, usedGb, totalGb }) =>
+        usedGb === null ? [] : [{ name, usedGb, totalGb }],
+      );
+
+const byUse = (left: SolvaDiskUse, right: SolvaDiskUse) =>
+  solvaStorageUse(right).share - solvaStorageUse(left).share;
 
 const share = (used: number | null, size: number | null) =>
   used === null || size === null || size <= 0 ? null : used / size;
@@ -65,10 +87,12 @@ export function solvaServerRows(report: SolvaServersReport): readonly SolvaServe
     const reading = report.hosts.find((entry) => entry.host === server.host);
     const cpuShare = share(server.cpu, server.cores);
     const memoryShare = share(server.memory, server.memoryGb);
-    const row = { server, cpuShare, memoryShare, load: null };
+    const disk = [...diskUses(server)].sort(byUse)[0] ?? null;
+    const row = { server, cpuShare, memoryShare, disk, load: null };
     if (reading !== undefined && reading.failure !== null) return { ...row, status: "unread" };
     if (!server.runs) return { ...row, status: "disk" };
     if (server.state !== "running") return { ...row, status: server.state };
+    if (disk !== null && solvaStorageUse(disk).level === "full") return { ...row, status: "full" };
     if (cpuShare !== null && cpuShare >= BUSY_CPU) {
       const since = busySince(server, reading?.readAt ?? null);
       return { ...row, status: "busy", load: { by: "cpu", share: cpuShare, since } };
@@ -81,11 +105,16 @@ export function solvaServerRows(report: SolvaServersReport): readonly SolvaServe
 }
 
 const isOn = (row: SolvaServerRow) =>
-  row.status === "running" || row.status === "busy" || row.status === "updating";
+  row.status === "running" ||
+  row.status === "busy" ||
+  row.status === "full" ||
+  row.status === "updating";
 
 export interface SolvaServersOverview {
   readonly down: readonly SolvaServerRow[];
   readonly busy: readonly SolvaServerRow[];
+  /** Those whose disk is almost full, the fullest first. */
+  readonly full: readonly (SolvaServerRow & { readonly disk: SolvaDiskUse })[];
   readonly asleep: readonly SolvaServerRow[];
   readonly on: number;
   /** Servers that are on and can take phone calls. */
@@ -102,6 +131,11 @@ export function solvaServersOverview(rows: readonly SolvaServerRow[]): SolvaServ
   return {
     down,
     busy,
+    full: rows
+      .flatMap((row) =>
+        row.status === "full" && row.disk !== null ? [{ ...row, disk: row.disk }] : [],
+      )
+      .sort((left, right) => byUse(left.disk, right.disk)),
     asleep: rows.filter((row) => row.status === "asleep"),
     on: on.length,
     takingCalls: on.filter((row) => row.server.takesCalls).length,
@@ -198,32 +232,38 @@ export interface SolvaDatabases {
   readonly rows: readonly SolvaServerRow[];
   readonly databases: number;
   readonly storage: { readonly usedGb: number; readonly totalGb: number } | null;
-  readonly fullest: { readonly row: SolvaServerRow; readonly storage: SolvaStorage } | null;
+  /** The disks of the other servers, the fullest first and those of unknown use last. */
+  readonly disks: readonly { readonly row: SolvaServerRow; readonly disk: SolvaDisk }[];
+  /** Of the databases and of the other servers. */
+  readonly fullest: { readonly row: SolvaServerRow; readonly disk: SolvaDiskUse } | null;
 }
 
 export function solvaDatabases(all: readonly SolvaServerRow[]): SolvaDatabases {
   const rows = all.filter(({ server }) => server.engine !== null || server.storage !== null);
-  const disks = rows.flatMap((row) =>
-    row.server.storage === null ? [] : [{ row, storage: row.server.storage }],
-  );
+  const disks = all
+    .filter((row) => !rows.includes(row))
+    .flatMap((row) => (row.server.disks ?? []).map((disk) => ({ row, disk })))
+    .sort(
+      (left, right) =>
+        (share(right.disk.usedGb, right.disk.totalGb) ?? -1) -
+        (share(left.disk.usedGb, left.disk.totalGb) ?? -1),
+    );
+  const used = all.flatMap(({ server }) => diskUses(server));
   return {
     rows,
+    disks,
     databases: rows.filter(({ server }) => server.engine !== null).length,
     storage:
-      disks.length === 0
+      used.length === 0
         ? null
         : {
-            usedGb: disks.reduce((sum, { storage }) => sum + storage.usedGb, 0),
-            totalGb: disks.reduce((sum, { storage }) => sum + storage.totalGb, 0),
+            usedGb: used.reduce((sum, { usedGb }) => sum + usedGb, 0),
+            totalGb: used.reduce((sum, { totalGb }) => sum + totalGb, 0),
           },
-    fullest: disks.reduce<SolvaDatabases["fullest"]>(
-      (fullest, disk) =>
-        fullest !== null &&
-        solvaStorageUse(fullest.storage).share >= solvaStorageUse(disk.storage).share
-          ? fullest
-          : disk,
-      null,
-    ),
+    fullest:
+      all
+        .flatMap((row) => (row.disk === null ? [] : [{ row, disk: row.disk }]))
+        .sort((left, right) => byUse(left.disk, right.disk))[0] ?? null,
   };
 }
 
