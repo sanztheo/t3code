@@ -223,6 +223,8 @@ def translation_sources(changes, official):
     ]
     return [
         re.sub(r"\s+\(#\d+\)$|^\[Bug Hunter\]\s*", "", COMMIT.sub("", subject).strip()).replace("**", "")
+        # The pinned model translates "Build" in this product name; sentence() restores it.
+        .replace("Grok Build", "Grok")
         for subject in (official_items[:MAX_HIGHLIGHTS] or select_changes(changes))
     ]
 
@@ -252,7 +254,7 @@ def valid_highlight(line):
 
 
 def sentence(line):
-    line = line.strip()
+    line = re.sub(r"\bGrok\b(?! Build)", "Grok Build", line.strip())
     return line[:1].upper() + line[1:] + ("" if line.endswith((".", "!", "?")) else ".")
 
 

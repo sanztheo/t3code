@@ -171,6 +171,16 @@ class ReleaseNotesTest(unittest.TestCase):
             ["Files. Download files."],
         )
 
+    def test_grok_build_keeps_its_name_which_build_214_translated_as_construction(self):
+        self.assertEqual(
+            notes.translation_sources(["feat(cursor): show and control Grok Build goals (#70578)"], ""),
+            ["show and control Grok goals"],
+        )
+        self.assertEqual(
+            notes.translated_highlights('["Les agents Grok posent des questions."]', 1),
+            "- Les agents Grok Build posent des questions.",
+        )
+
     def test_authored_fork_notes_survive_a_full_upstream_summary(self):
         note = "Une conversation peut toujours avoir sa propre fenêtre."
         summary = "\n".join(f"- Nouveauté {i}." for i in range(7))
