@@ -137,10 +137,12 @@ class ReleaseNotesTest(unittest.TestCase):
             "Single-file test runs only set up the file's own project.",
             "Gardez les détails du modèle d'utilisation sur la même fenêtre.",
             "Vérifiez la signature complète gzip avant d'ouvrir une archive.",
+            "Collé un fichier Codeberg, téléchargez et alimentez les liens pour cloner le repository.",
         ]:
             with self.subTest(line=line):
                 self.assertFalse(notes.valid_highlight(line))
         self.assertTrue(notes.valid_highlight("Les heures d'utilisation restent distinctes."))
+        self.assertTrue(notes.valid_highlight("Le curseur reste à sa place quand vous changez de conversation."))
         self.assertFalse(notes.desktop_subject("perf(test): single-file test runs (#45941)"))
 
     def test_rejects_the_chinese_lines_build_204_published(self):
