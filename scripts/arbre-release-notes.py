@@ -244,6 +244,10 @@ def valid_highlight(line):
         )
         # "Gardez…" turns a fix into an instruction to the reader, which misstates the change.
         and not re.match(r"\w+ez\b", line, re.IGNORECASE)
+        and (
+            re.search(r"\bvous\b", line, re.IGNORECASE)
+            or not re.search(r"\b(?!(?:chez|assez|nez)\b)\w+ez\b", line, re.IGNORECASE)
+        )
     )
 
 
