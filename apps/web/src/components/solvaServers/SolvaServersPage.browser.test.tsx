@@ -228,9 +228,54 @@ it("keeps the last figures of a host that does not answer, and says so", async (
   await expect.element(row).toMatchTextContent(/Not read.*abc1234/);
 });
 
+it("shows a machine whose disk is almost full, and what else Azure holds", async () => {
+  const report = makeReport();
+  await using _screen = await render(
+    show({
+      ...report,
+      servers: [
+        ...report.servers,
+        server("bench", {
+          host: "azure",
+          group: null,
+          disks: [
+            { name: "/", usedGb: 6, totalGb: 60 },
+            { name: "/data", usedGb: 250, totalGb: 256 },
+          ],
+        }),
+      ],
+      others: [
+        {
+          id: "vault",
+          name: "shop-secrets",
+          type: "microsoft.keyvault/vaults",
+          place: "shop",
+          region: "northeurope",
+        },
+      ],
+    }),
+    { router: "/solva-server" },
+  );
+  await expect.element(page.getByText(/The disk of bench is almost full/)).toBeVisible();
+  await expect
+    .element(page.getByRole("table", { name: "Other servers" }).getByRole("row", { name: /bench/ }))
+    .toMatchTextContent(/Disk almost full.*98% of 256 GB/);
+  await page.getByRole("button", { name: "Also on Azure" }).click();
+  await expect
+    .element(page.getByRole("row", { name: /shop-secrets/ }))
+    .toMatchTextContent(/Secrets vault/);
+
+  await openTab("Storage");
+  expect(rowNames("Server disks")).toEqual(["bench", "bench"]);
+  await expect
+    .element(page.getByRole("table", { name: "Server disks" }).getByRole("row").nth(1))
+    .toMatchTextContent(/\/data.*250 GB of 256 GB.*98%/);
+  expect(rowNames("Databases")).toEqual(["shop-db"]);
+});
+
 it("shows how full each database is, and that one has no backup", async () => {
   await using screen = await render(show(makeReport()), { router: "/solva-server" });
-  await openTab("Databases");
+  await openTab("Storage");
   expect(screen.router!.state.location.search).toEqual({ view: "databases" });
   expect(rowNames("Databases")).toEqual(["shop-db"]);
   const row = page.getByRole("row", { name: /shop-db/ });

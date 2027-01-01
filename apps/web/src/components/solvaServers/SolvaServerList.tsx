@@ -4,6 +4,7 @@ import {
   type SolvaServerRow,
   solvaServersOverview,
   solvaSpendingLimit,
+  solvaStorageUse,
 } from "@t3tools/client-runtime/solva-servers";
 import {
   formatSolvaCount,
@@ -12,9 +13,9 @@ import {
 } from "@t3tools/client-runtime/solva-usage";
 import type { SolvaHost, SolvaServersReport } from "@t3tools/contracts/solvaServers";
 import type { SolvaUsageReport } from "@t3tools/contracts/solvaUsage";
-import { part, plural, T, useGT } from "gt-react";
+import { type Msg, msg, part, plural, T, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 
 import { cn } from "~/lib/utils";
 
@@ -31,6 +32,8 @@ import {
   SolvaServerStatusLabel,
   SolvaServerSummary,
   SolvaServerTableRow,
+  SOLVA_STORAGE_TEXT,
+  SolvaStorageBar,
   SolvaSparkline,
   SolvaTable,
   useSolvaFormat,
@@ -38,6 +41,8 @@ import {
 
 const WIDE = "@max-4xl:hidden";
 const MEDIUM = "@max-2xl:hidden";
+/** The fold of what Azure holds beside its servers; no group of the list can have this name. */
+const OTHERS = "azure\n";
 
 export function SolvaServerList({
   report,
@@ -63,6 +68,7 @@ export function SolvaServerList({
     rows.filter((row) => host === null || row.server.host === host),
     report.groups,
   ).map((group) => ({ group, open: toggled.get(group.name) ?? !group.collapsed }));
+  const others = host === "railway" ? [] : (report.others ?? []);
   const firstOpen = groups.findIndex(({ open }) => open);
   return (
     <>
@@ -83,6 +89,13 @@ export function SolvaServerList({
           onOpen={onOpen}
         />
       ))}
+      {others.length === 0 ? null : (
+        <Others
+          others={others}
+          open={toggled.get(OTHERS) ?? false}
+          onToggle={() => onToggle(OTHERS, !(toggled.get(OTHERS) ?? false))}
+        />
+      )}
       {groups.length === 0 ? (
         <p className="py-12 text-center text-sm text-muted-foreground">
           <T>No server to show.</T>
@@ -108,7 +121,7 @@ function Overview({
   const gt = useGT();
   const format = useSolvaFormat();
   const overview = solvaServersOverview(rows);
-  const { down, busy, asleep, attention, takingCalls } = overview;
+  const { down, busy, full, asleep, attention, takingCalls } = overview;
   const readHosts = report.hosts.filter(({ failure }) => failure === null);
   const unreadHosts = report.hosts.filter(({ failure }) => failure !== null);
   const names = (list: readonly SolvaServerRow[]) =>
@@ -133,6 +146,9 @@ function Overview({
     busy.length > 0
       ? gt`${plural({ count: busy.length }, { one: part`${{ names: names(busy) }} is busy.`, other: part`${{ names: names(busy) }} are busy.` })}`
       : null,
+    full.length > 0
+      ? gt`${plural({ count: full.length }, { one: part`The disk of ${{ names: names(full) }} is almost full.`, other: part`The disks of ${{ names: names(full) }} are almost full.` })}`
+      : null,
     asleep.length > 0 && down.length === 0
       ? gt`${plural({ count: asleep.length }, { one: part`${{ count: asleep.length }} asleep.`, other: part`${{ count: asleep.length }} asleep.` })}`
       : null,
@@ -156,12 +172,40 @@ function Overview({
           </p>
         </SolvaServerCard>
       )}
+      {full[0] === undefined ? null : <FullDiskCard row={full[0]} onOpen={onOpen} />}
       <SpendingCard report={report} />
       {usage === null ? null : <RunwayCard usage={usage} onOpen={onOpenProvider} />}
       {attention === null ? null : (
         <AttentionCard row={attention} readAt={solvaReadAt(report.hosts)} onOpen={onOpen} />
       )}
     </SolvaServerSummary>
+  );
+}
+
+function FullDiskCard({
+  row: { server, disk },
+  onOpen,
+}: {
+  readonly row: ReturnType<typeof solvaServersOverview>["full"][number];
+  readonly onOpen: (id: string) => void;
+}) {
+  const gt = useGT();
+  const format = useSolvaFormat();
+  const { share, level } = solvaStorageUse(disk);
+  return (
+    <SolvaServerCard
+      title={
+        <InlineButton className="max-w-full min-w-0" onClick={() => onOpen(server.id)}>
+          <span className="truncate">{server.name}</span>
+        </InlineButton>
+      }
+      note={gt`Disk almost full`}
+      amount={format.percent(share)}
+      amountClassName={SOLVA_STORAGE_TEXT[level]}
+      unit={gt`of ${{ size: format.amount(disk.totalGb) }} GB`}
+    >
+      <SolvaStorageBar storage={disk} />
+    </SolvaServerCard>
   );
 }
 
@@ -326,23 +370,129 @@ function Group({
 }) {
   const gt = useGT();
   const format = useSolvaFormat();
-  const panelId = useId();
   const name = group.name ?? gt`Other servers`;
   const columns: readonly SolvaColumn[] = [
-    { title: gt`Server`, width: "w-[28%] @max-4xl:w-[26%] @max-2xl:w-[42%]" },
+    { title: gt`Server`, width: "w-[25%] @max-4xl:w-[24%] @max-2xl:w-[42%]" },
     {
       title: gt({ context: "column: whether a server runs" })`State`,
-      width: "w-[14%] @max-2xl:w-[36%]",
+      width: "w-[13%] @max-4xl:w-[15%] @max-2xl:w-[36%]",
     },
-    { title: gt`Processor, 24 h`, width: "w-[20%]", className: MEDIUM },
-    { title: gt`Memory`, width: "w-[15%] @max-4xl:w-[18%]", className: MEDIUM },
+    { title: gt`Processor, 24 h`, width: "w-[17%]", className: MEDIUM },
+    { title: gt`Memory`, width: "w-[13%] @max-4xl:w-[16%]", className: MEDIUM },
+    { title: gt`Disk`, width: "w-[13%] @max-4xl:w-[16%]", className: MEDIUM },
     {
       title: gt({ context: "column: the version a server runs" })`Version`,
-      width: "w-[11%]",
+      width: "w-[9%]",
       className: WIDE,
     },
-    { title: gt`Cost, 24 h`, width: "w-[12%] @max-2xl:w-[22%]", className: "text-end" },
+    {
+      title: gt`Cost, 24 h`,
+      width: "w-[10%] @max-4xl:w-[12%] @max-2xl:w-[22%]",
+      className: "text-end",
+    },
   ];
+  return (
+    <Fold name={name} summary={<GroupSummary group={group} />} open={open} onToggle={onToggle}>
+      <SolvaTable label={name} columns={columns} headHidden={headHidden}>
+        {group.rows.map((row) => (
+          <SolvaServerTableRow key={row.server.id} row={row} onOpen={onOpen}>
+            <SolvaCell>
+              <SolvaServerStatusLabel row={row} />
+            </SolvaCell>
+            <SolvaCell className={MEDIUM}>
+              <Processor row={row} />
+            </SolvaCell>
+            <SolvaCell className={MEDIUM}>{format.memory(row)}</SolvaCell>
+            <SolvaCell className={MEDIUM}>
+              <Disk row={row} />
+            </SolvaCell>
+            <SolvaCell className={WIDE}>
+              <Version row={row} />
+            </SolvaCell>
+            <SolvaCell className="text-end">{format.cost(row.server.cost)}</SolvaCell>
+          </SolvaServerTableRow>
+        ))}
+      </SolvaTable>
+    </Fold>
+  );
+}
+
+const OTHER_KINDS: Readonly<Record<string, string | Msg>> = {
+  "microsoft.cognitiveservices/accounts": msg("AI models"),
+  "microsoft.containerregistry/registries": msg("Server images"),
+  "microsoft.keyvault/vaults": msg("Secrets vault"),
+  "microsoft.logic/workflows": msg("Automatic task"),
+  "microsoft.operationalinsights/workspaces": msg("Logs"),
+  "microsoft.recoveryservices/vaults": msg("Backups"),
+  "microsoft.storage/storageaccounts": msg("File storage"),
+  "microsoft.web/sites": msg("Function"),
+};
+
+function Others({
+  others,
+  open,
+  onToggle,
+}: {
+  readonly others: NonNullable<SolvaServersReport["others"]>;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const name = gt`Also on ${{ host: SOLVA_HOST.azure.name }}`;
+  return (
+    <Fold
+      name={name}
+      summary={<span className="ps-5 text-xs text-muted-foreground">{others.length}</span>}
+      open={open}
+      onToggle={onToggle}
+    >
+      <SolvaTable
+        label={name}
+        columns={[
+          { title: gt`Name`, width: "w-[36%] @max-2xl:w-[50%]" },
+          { title: gt`Type`, width: "w-[24%] @max-2xl:w-[50%]" },
+          { title: gt`Resource group`, width: "w-[24%]", className: MEDIUM },
+          { title: gt`Region`, width: "w-[16%]", className: MEDIUM },
+        ]}
+      >
+        {others.map((other) => {
+          const kind = OTHER_KINDS[other.type];
+          return (
+            <tr key={other.id}>
+              <th
+                scope="row"
+                className="truncate border-b py-1.5 pe-2 text-start font-normal @2xl:pe-4"
+              >
+                <bdi>{other.name}</bdi>
+              </th>
+              <SolvaCell>{kind === undefined ? <bdi>{other.type}</bdi> : m(kind)}</SolvaCell>
+              <SolvaCell className={MEDIUM}>
+                <bdi>{other.place}</bdi>
+              </SolvaCell>
+              <SolvaCell className={MEDIUM}>{other.region}</SolvaCell>
+            </tr>
+          );
+        })}
+      </SolvaTable>
+    </Fold>
+  );
+}
+
+function Fold({
+  name,
+  summary,
+  open,
+  onToggle,
+  children,
+}: {
+  readonly name: string;
+  readonly summary: ReactNode;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  readonly children: ReactNode;
+}) {
+  const panelId = useId();
   return (
     <section className="flex flex-col gap-0.5">
       <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-3">
@@ -362,28 +512,10 @@ function Group({
             </span>
           </InlineButton>
         </h2>
-        <GroupSummary group={group} />
+        {summary}
       </div>
       <div id={panelId} hidden={!open}>
-        {open ? (
-          <SolvaTable label={name} columns={columns} headHidden={headHidden}>
-            {group.rows.map((row) => (
-              <SolvaServerTableRow key={row.server.id} row={row} onOpen={onOpen}>
-                <SolvaCell>
-                  <SolvaServerStatusLabel row={row} />
-                </SolvaCell>
-                <SolvaCell className={MEDIUM}>
-                  <Processor row={row} />
-                </SolvaCell>
-                <SolvaCell className={MEDIUM}>{format.memory(row)}</SolvaCell>
-                <SolvaCell className={WIDE}>
-                  <Version row={row} />
-                </SolvaCell>
-                <SolvaCell className="text-end">{format.cost(row.server.cost)}</SolvaCell>
-              </SolvaServerTableRow>
-            ))}
-          </SolvaTable>
-        ) : null}
+        {open ? children : null}
       </div>
     </section>
   );
@@ -423,6 +555,25 @@ function Processor({ row }: { readonly row: SolvaServerRow }) {
           {cpuShare === null ? format.cores(server.cpu) : format.percent(cpuShare)}
         </span>
       )}
+    </span>
+  );
+}
+
+/** The fullest disk, or only the size of the largest when none could be read. */
+function Disk({ row }: { readonly row: SolvaServerRow }) {
+  const gt = useGT();
+  const format = useSolvaFormat();
+  const { disk, server } = row;
+  if (disk === null) {
+    const largest = Math.max(0, ...(server.disks ?? []).map(({ totalGb }) => totalGb));
+    return largest === 0 ? null : (
+      <span className="text-muted-foreground">{format.gigabytes(largest)}</span>
+    );
+  }
+  const { share, level } = solvaStorageUse(disk);
+  return (
+    <span className={SOLVA_STORAGE_TEXT[level]}>
+      {gt`${{ share: format.percent(share) }} of ${{ size: format.amount(disk.totalGb) }} GB`}
     </span>
   );
 }

@@ -102,6 +102,7 @@ export function useSolvaFormat() {
 const STATUS_DOTS: Readonly<Record<SolvaServerStatus, string>> = {
   running: "bg-success",
   busy: "bg-warning",
+  full: "bg-destructive",
   updating: "bg-info",
   starting: "bg-info",
   stopping: "bg-info",
@@ -120,6 +121,8 @@ function useStatusText({ server, status }: SolvaServerRow): string {
       return gt({ context: "state of a server" })`Running`;
     case "busy":
       return gt({ context: "state of a server under heavy load" })`Busy`;
+    case "full":
+      return gt`Disk almost full`;
     case "updating":
       return gt({ context: "state of a server that receives a new version" })`Updating`;
     case "starting":
@@ -157,6 +160,7 @@ export function SolvaServerStatusLabel({ row }: { readonly row: SolvaServerRow }
       className={cn(
         "inline-flex max-w-full min-w-0 items-center gap-2",
         status === "busy" && "text-warning-foreground",
+        status === "full" && "text-destructive-foreground",
         (status === "asleep" || status === "disk" || status === "unread") &&
           "text-muted-foreground",
       )}
@@ -210,6 +214,41 @@ export function SolvaSparkline({
         vectorEffect="non-scaling-stroke"
       />
     </svg>
+  );
+}
+
+/** The color of a figure that says how full a disk is. */
+export const SOLVA_STORAGE_TEXT = {
+  ok: undefined,
+  high: "text-warning-foreground",
+  full: "text-destructive-foreground",
+} as const;
+
+/** How full a disk is, in words and as a bar. */
+export function SolvaStorageUse({
+  disk: { usedGb, totalGb },
+}: {
+  readonly disk: { readonly usedGb: number | null; readonly totalGb: number };
+}) {
+  const gt = useGT();
+  const format = useSolvaFormat();
+  if (usedGb === null) {
+    return (
+      <span className="text-xs text-muted-foreground">
+        {gt`${{ size: format.amount(totalGb) }} GB, use not read`}
+      </span>
+    );
+  }
+  const storage = { usedGb, totalGb };
+  const { share, level } = solvaStorageUse(storage);
+  return (
+    <span className="flex flex-col gap-1 py-0.5">
+      <span className="flex flex-wrap justify-between gap-x-2 text-xs">
+        <span className="truncate">{format.storage(storage)}</span>
+        <span className={SOLVA_STORAGE_TEXT[level]}>{format.percent(share)}</span>
+      </span>
+      <SolvaStorageBar storage={storage} />
+    </span>
   );
 }
 

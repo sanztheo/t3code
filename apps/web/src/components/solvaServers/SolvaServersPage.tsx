@@ -325,7 +325,7 @@ export function SolvaServersWindow({
                   <T>Servers</T>
                 </Toggle>
                 <Toggle value="databases">
-                  <T>Databases</T>
+                  <T>Storage</T>
                 </Toggle>
                 <Toggle value="providers">
                   <T>Providers</T>

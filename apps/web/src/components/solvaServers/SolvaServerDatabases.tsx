@@ -17,18 +17,15 @@ import {
   SolvaServerStatusLabel,
   SolvaServerSummary,
   SolvaServerTableRow,
+  SOLVA_STORAGE_TEXT,
   SolvaStorageBar,
+  SolvaStorageUse,
   SolvaTable,
   useSolvaFormat,
 } from "./solvaServerParts";
 
 const WIDE = "@max-4xl:hidden";
 const MEDIUM = "@max-2xl:hidden";
-const LEVEL_TEXT = {
-  ok: undefined,
-  high: "text-warning-foreground",
-  full: "text-destructive-foreground",
-} as const;
 
 export function SolvaServerDatabases({
   rows: all,
@@ -43,10 +40,10 @@ export function SolvaServerDatabases({
 }) {
   const gt = useGT();
   const format = useSolvaFormat();
-  const { rows, databases, storage, fullest } = solvaDatabases(
+  const { rows, databases, disks, storage, fullest } = solvaDatabases(
     all.filter((row) => host === null || row.server.host === host),
   );
-  if (rows.length === 0) {
+  if (rows.length === 0 && disks.length === 0) {
     return (
       <p className="py-12 text-center text-sm text-muted-foreground">
         <T>No database to show.</T>
@@ -69,6 +66,11 @@ export function SolvaServerDatabases({
     { title: gt`Memory`, width: "w-[8%]", className: WIDE },
     { title: gt`Cost, 24 h`, width: "w-[8%]", className: cn("text-end", WIDE) },
   ];
+  const diskColumns: readonly SolvaColumn[] = [
+    { title: gt`Server`, width: "w-[36%] @max-2xl:w-[38%]" },
+    { title: gt`Disk`, width: "w-[24%]" },
+    { title: gt`Storage`, width: "w-[40%] @max-2xl:w-[38%]" },
+  ];
   return (
     <>
       <SolvaServerSummary>
@@ -90,9 +92,9 @@ export function SolvaServerDatabases({
         {fullest === null ? null : (
           <SolvaServerCard
             title={gt`Fullest disk`}
-            note={format.storage(fullest.storage)}
-            amount={format.percent(solvaStorageUse(fullest.storage).share)}
-            amountClassName={LEVEL_TEXT[solvaStorageUse(fullest.storage).level]}
+            note={format.storage(fullest.disk)}
+            amount={format.percent(solvaStorageUse(fullest.disk).share)}
+            amountClassName={SOLVA_STORAGE_TEXT[solvaStorageUse(fullest.disk).level]}
           >
             <InlineButton
               className="mb-2 max-w-full self-start"
@@ -102,34 +104,61 @@ export function SolvaServerDatabases({
                 {fullest.row.server.name}
               </span>
             </InlineButton>
-            <SolvaStorageBar storage={fullest.storage} />
+            <SolvaStorageBar storage={fullest.disk} />
           </SolvaServerCard>
         )}
       </SolvaServerSummary>
-      <SolvaTable label={gt`Databases`} columns={columns}>
-        {rows.map((row) => (
-          <SolvaServerTableRow key={row.server.id} row={row} onOpen={onOpen}>
-            <SolvaCell>
-              <SolvaServerStatusLabel row={row} />
-            </SolvaCell>
-            <SolvaCell className={MEDIUM}>{row.server.engine}</SolvaCell>
-            <SolvaCell className="@max-2xl:pe-0!">
-              <Storage row={row} />
-            </SolvaCell>
-            <SolvaCell className={MEDIUM}>
-              <Backup row={row} readAt={readAt} />
-            </SolvaCell>
-            <SolvaCell className={WIDE}>{format.memory(row)}</SolvaCell>
-            <SolvaCell className={cn("text-end", WIDE)}>{format.cost(row.server.cost)}</SolvaCell>
-          </SolvaServerTableRow>
-        ))}
-      </SolvaTable>
+      {disks.length === 0 ? null : (
+        <section className="flex flex-col gap-1.5">
+          <h2 className="text-sm font-medium">
+            <T>Server disks</T>
+          </h2>
+          <SolvaTable label={gt`Server disks`} columns={diskColumns}>
+            {disks.map(({ row, disk }) => (
+              <SolvaServerTableRow key={`${row.server.id} ${disk.name}`} row={row} onOpen={onOpen}>
+                <SolvaCell>
+                  <bdi>{disk.name}</bdi>
+                </SolvaCell>
+                <SolvaCell>
+                  <SolvaStorageUse disk={disk} />
+                </SolvaCell>
+              </SolvaServerTableRow>
+            ))}
+          </SolvaTable>
+        </section>
+      )}
+      {rows.length === 0 ? null : (
+        <section className="flex flex-col gap-1.5">
+          <h2 className="text-sm font-medium">
+            <T>Databases</T>
+          </h2>
+          <SolvaTable label={gt`Databases`} columns={columns}>
+            {rows.map((row) => (
+              <SolvaServerTableRow key={row.server.id} row={row} onOpen={onOpen}>
+                <SolvaCell>
+                  <SolvaServerStatusLabel row={row} />
+                </SolvaCell>
+                <SolvaCell className={MEDIUM}>{row.server.engine}</SolvaCell>
+                <SolvaCell className="@max-2xl:pe-0!">
+                  <Storage row={row} />
+                </SolvaCell>
+                <SolvaCell className={MEDIUM}>
+                  <Backup row={row} readAt={readAt} />
+                </SolvaCell>
+                <SolvaCell className={WIDE}>{format.memory(row)}</SolvaCell>
+                <SolvaCell className={cn("text-end", WIDE)}>
+                  {format.cost(row.server.cost)}
+                </SolvaCell>
+              </SolvaServerTableRow>
+            ))}
+          </SolvaTable>
+        </section>
+      )}
     </>
   );
 }
 
 function Storage({ row }: { readonly row: SolvaServerRow }) {
-  const format = useSolvaFormat();
   const { storage } = row.server;
   if (storage === null) {
     return (
@@ -138,16 +167,7 @@ function Storage({ row }: { readonly row: SolvaServerRow }) {
       </span>
     );
   }
-  const { share, level } = solvaStorageUse(storage);
-  return (
-    <span className="flex flex-col gap-1 py-0.5">
-      <span className="flex flex-wrap justify-between gap-x-2 text-xs">
-        <span className="truncate">{format.storage(storage)}</span>
-        <span className={LEVEL_TEXT[level]}>{format.percent(share)}</span>
-      </span>
-      <SolvaStorageBar storage={storage} />
-    </span>
-  );
+  return <SolvaStorageUse disk={storage} />;
 }
 
 function Backup({ row, readAt }: { readonly row: SolvaServerRow; readonly readAt: string | null }) {

@@ -51,6 +51,15 @@ const SolvaStorage = Schema.Struct({
 });
 export type SolvaStorage = typeof SolvaStorage.Type;
 
+const SolvaDisk = Schema.Struct({
+  /** Where the machine mounts it, or the host's name for it when the machine was not read. */
+  name: Schema.String,
+  /** Null when only its size is known. */
+  usedGb: Schema.NullOr(Schema.Finite),
+  totalGb: Schema.Finite,
+});
+export type SolvaDisk = typeof SolvaDisk.Type;
+
 export const SolvaServer = Schema.Struct({
   /** Unique across hosts. */
   id: Schema.String,
@@ -91,6 +100,8 @@ export const SolvaServer = Schema.Struct({
   engine: Schema.NullOr(Schema.String),
   /** Null when it has no disk of its own, or when the host cannot say how full it is. */
   storage: Schema.NullOr(SolvaStorage),
+  /** A machine's own disks; absent on a host that rents none. */
+  disks: Schema.optionalKey(Schema.Array(SolvaDisk)),
   /** Over the last 24 hours. `estimated` is hours on at the public price, not a bill. */
   cost: Schema.NullOr(Schema.Struct({ usd: Schema.Finite, estimated: Schema.Boolean })),
 });
@@ -120,6 +131,19 @@ export const SolvaServersReport = Schema.Struct({
   /** In display order. */
   groups: Schema.Array(Schema.Struct({ name: Schema.String, collapsed: Schema.Boolean })),
   servers: Schema.Array(SolvaServer),
+  /** What Azure holds beside its machines and their parts: registries, vaults, AI accounts. */
+  others: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        name: Schema.String,
+        /** Azure's word for it, in lower case, such as `microsoft.keyvault/vaults`. */
+        type: Schema.String,
+        place: Schema.String,
+        region: Schema.String,
+      }),
+    ),
+  ),
   /** Railway's; null until it was read. */
   spending: Schema.NullOr(SolvaSpending),
   /** Phone calls under way; null when this computer cannot count them. */

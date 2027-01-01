@@ -148,6 +148,43 @@ it("warns of the spending limit only when it falls before the period ends", () =
   expect(solvaSpendingLimit({ ...spending, limitUsd: null }, READ_AT)).toBeNull();
 });
 
+it("warns of a machine whose disk is almost full, and lists every disk of the machines", () => {
+  const rows = solvaServerRows(
+    report([
+      server("bench", {
+        // Busy too, but a full disk stops it first.
+        cpu: 8,
+        disks: [
+          { name: "/", usedGb: 6, totalGb: 60 },
+          { name: "/data", usedGb: 250, totalGb: 256 },
+        ],
+      }),
+      server("voice-1", { disks: [{ name: "/", usedGb: null, totalGb: 64 }] }),
+      server("shop-db", {
+        engine: "PostgreSQL 17",
+        storage: { usedGb: 50, totalGb: 100, backups: null },
+      }),
+    ]),
+  );
+  expect(rows.map(({ status, disk }) => [status, disk?.name])).toEqual([
+    ["full", "/data"],
+    ["running", undefined],
+    ["running", null],
+  ]);
+  const overview = solvaServersOverview(rows);
+  expect(overview.full.map(({ server: { id } }) => id)).toEqual(["bench"]);
+  expect(overview.on).toBe(3);
+  const { rows: databases, disks, fullest, storage } = solvaDatabases(rows);
+  expect(databases.map((row) => row.server.id)).toEqual(["shop-db"]);
+  expect(disks.map(({ row, disk }) => `${row.server.id} ${disk.name}`)).toEqual([
+    "bench /data",
+    "bench /",
+    "voice-1 /",
+  ]);
+  expect(fullest).toMatchObject({ row: { server: { id: "bench" } }, disk: { name: "/data" } });
+  expect(storage).toEqual({ usedGb: 306, totalGb: 416 });
+});
+
 it("adds up the disks, finds the fullest and tells a disk without a server", () => {
   const disk = (usedGb: number, totalGb: number) => ({
     usedGb,

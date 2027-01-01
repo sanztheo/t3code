@@ -19,6 +19,7 @@ import {
   SOLVA_HOST,
   SolvaServerStatusLabel,
   SolvaStorageBar,
+  SolvaStorageUse,
   useSolvaFormat,
 } from "./solvaServerParts";
 import type { SolvaRead } from "./SolvaServersPage";
@@ -77,9 +78,9 @@ function Heading({
       ? null
       : { name: gt`Calls in progress`, value: formatCount(server.calls, format.locale) };
   const facts = [
-    server.storage === null
+    row.disk === null
       ? null
-      : { name: gt`Storage`, value: format.percent(solvaStorageUse(server.storage).share) },
+      : { name: gt`Storage`, value: format.percent(solvaStorageUse(row.disk).share) },
     server.cpu === null
       ? null
       : {
@@ -370,8 +371,22 @@ function Storage({
 }) {
   const gt = useGT();
   const format = useSolvaFormat();
-  const { storage } = row.server;
-  if (storage === null) return null;
+  const { storage, disks = [] } = row.server;
+  if (storage === null) {
+    return disks.length === 0 ? null : (
+      <section className="flex flex-col gap-1.5 text-sm">
+        <h2 className="font-medium">
+          <T>Storage</T>
+        </h2>
+        {disks.map((disk) => (
+          <div key={disk.name} className="flex flex-col gap-0.5">
+            <bdi className="truncate text-muted-foreground">{disk.name}</bdi>
+            <SolvaStorageUse disk={disk} />
+          </div>
+        ))}
+      </section>
+    );
+  }
   const { backups } = storage;
   return (
     <section className="flex flex-col gap-1.5 text-sm">
