@@ -2201,7 +2201,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const scroll = dragScrollRef.current;
     dragScrollRef.current = null;
     endThreadContextDrag();
-    showFolderMoveTarget(null);
+    showMoveTarget(null);
     if (started) {
       listMotionRef.current?.release(scroll && !scroll.outside ? scroll.labelHeight : 0);
       setDragState(null);
@@ -2407,14 +2407,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       return true;
     }
     restoreDragScroll();
-    const threads = contextDragThreads();
-    const dragKey = contextDragKeyRef.current ?? "";
-    const threadRef = parseScopedThreadKey(dragKey);
-    const title =
-      groupDragThreads(dragKey)[0]?.group?.name ||
-      (threadRef && readThreadShell(threadRef)?.title.trim()) ||
-      gt`Thread`;
-    moveThreadContextDragGhost(point, { title, count: threads.length });
+    moveThreadContextDragGhost(point, {
+      title: contextDragTitle(),
+      count: contextDragThreads().length,
+    });
     return true;
   };
   const dropThreadContextDrag = (point: { x: number; y: number }) => {
@@ -3665,6 +3661,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)
               ? { grouped: !!thread.group }
               : {}),
+            captain: captainMenuState(thread, readEnvironmentCaptainsEnabled(thread.environmentId)),
+            captains: readCaptainsFor([thread]),
+            // Listed here only when its captain on another machine is gone.
+            canLeaveCaptain: linkedCaptainOf(thread) !== null,
             branch: thread.branch ?? null,
             isPinned,
             isSettled,

@@ -5474,9 +5474,10 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(IssueService.IssueService, issues)),
               Layer.provide(Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues)),
               Layer.provide(
-                Layer.merge(
+                Layer.mergeAll(
                   Layer.succeed(CiRunWatchService.CiRunWatchService, ciRunWatches),
                   Layer.succeed(ThreadActionService.ThreadActionService, threadActions),
+                  Layer.succeed(CaptainClaims.CaptainClaims, captainClaims),
                 ),
               ),
               Layer.provide(
@@ -5494,7 +5495,6 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
-              Layer.provide(Layer.succeed(CaptainClaims.CaptainClaims, captainClaims)),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

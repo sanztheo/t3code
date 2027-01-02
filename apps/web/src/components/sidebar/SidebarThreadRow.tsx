@@ -1149,6 +1149,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     variantAction,
   } = props;
   const isChild = variant === "child";
+  const isCaptain = !!thread.captain;
+  const isCaptainCard = isCaptain && variant === "card";
+  const layout = isCaptainCard ? CAPTAIN_CARD_LAYOUT : props.layout;
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
@@ -1763,7 +1766,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       )}
     />
   ) : null;
-  const environmentHidden = props.layout.hidden.some((token) => token.id === "environment");
+  const environmentHidden = layout.hidden.some((token) => token.id === "environment");
   const compactEnvironment =
     props.environmentLabel === null ? null : (
       <SharedTooltipTrigger
@@ -2083,7 +2086,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           // it for its model.
           keepLines:
             isChild ||
-            props.layout.keepLines.length > 0 ||
+            layout.keepLines.length > 0 ||
             (variant === "outline" && endLead !== undefined)
               ? ["bottom"]
               : [],
