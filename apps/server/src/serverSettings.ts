@@ -865,6 +865,7 @@ const unreadableSettings = (
     worktreeUnchanged: false,
     browserArtifactsAfterDays: null,
     logsAfterDays: null,
+    commandOutputAfterDays: null,
   },
   requireConnectDeviceApproval: true,
   enablePreviewTunnel: false,

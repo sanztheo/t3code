@@ -2247,6 +2247,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           worktreeUnchanged: false,
           browserArtifactsAfterDays: null,
           logsAfterDays: 30,
+          commandOutputAfterDays: null,
         });
       }).pipe(
         Effect.provide(
