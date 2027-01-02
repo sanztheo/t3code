@@ -34,6 +34,7 @@ import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
+import type { ProviderInstanceEntry } from "../../providerInstances";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { providerClients } from "../settings/providerDriverMeta";
 import { Button } from "../ui/button";
@@ -301,6 +302,110 @@ export function ThreadDetailsUsage({
   );
 }
 
+/** Every account a captain can start threads on, one line each, so none has to be opened. */
+export function ThreadDetailsAccounts({
+  accounts,
+  sources,
+}: {
+  readonly accounts: ReadonlyArray<ProviderInstanceEntry>;
+  readonly sources: UsageLimitSourceSnapshots;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const limitsRef = useRef<HTMLDivElement>(null);
+  const nowMinute = useNowMinute();
+  const now = Date.parse(`${nowMinute}:00Z`);
+  const providers = accounts.map((account) => account.snapshot);
+  const active = accounts.filter((account) => account.enabled && account.isAvailable);
+  if (active.length === 0) return null;
+
+  return (
+    <ThreadDetailsSection
+      headingId="thread-details-accounts-heading"
+      title={gt`Usage limits`}
+      showHeading={false}
+    >
+      <div ref={limitsRef} role="list" className="flex flex-col gap-1.5 px-2.5 text-xs">
+        {active.map((account) => {
+          const { instanceId, driverKind, displayName } = account;
+          const resolved = resolveThreadDetailsLimits(instanceId, null, providers, sources, now);
+          const notice = resolved?.kind === "instance" ? limitsNotice(resolved.limits, m) : null;
+          const windows = [
+            ...(resolved === null || notice !== null
+              ? []
+              : resolved.kind === "pool"
+                ? resolved.windows
+                : resolved.limits.windows
+            ).map((window) => ({ key: `${window.kind}:${window.id}`, window })),
+            ...resolveThreadHttpQuotas(instanceId, sources),
+          ];
+          // Accounts of different agents can share a name.
+          const client = providerClients.get(driverKind)?.label ?? driverKind;
+          const label = client === displayName ? displayName : `${client} · ${displayName}`;
+          return (
+            <div key={instanceId} role="listitem" className="flex min-h-6.5 min-w-0 gap-1.5">
+              <span className="flex h-6.5 min-w-0 flex-1 items-center gap-1.5">
+                <ProviderInstanceIcon
+                  driverKind={driverKind}
+                  displayName={displayName}
+                  accentColor={account.accentColor}
+                  acpRegistryAgentId={account.acpRegistryAgentId}
+                  acpRegistryIconUrl={account.acpRegistryIconUrl}
+                  showBadge={account.initials !== undefined}
+                  badgeText={account.initials}
+                  size="compact"
+                  className="w-6.5 justify-start"
+                />
+                <span className="truncate font-medium text-foreground/80">
+                  <span aria-hidden>{displayName}</span>
+                  <span className="sr-only">{label}</span>
+                </span>
+              </span>
+              {windows.length > 0 ? (
+                <span className="flex w-47 shrink-0 flex-wrap gap-1">
+                  {windows.map(({ key, window }) => (
+                    <LimitRow
+                      key={key}
+                      compact
+                      anchor={limitsRef}
+                      reading={limitReading(window, now, showUsed)}
+                      now={now}
+                      accountLabel={label}
+                      showUsed={showUsed}
+                    />
+                  ))}
+                </span>
+              ) : (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Link
+                        to="/usage"
+                        onClick={openUsageLimits}
+                        className="flex h-6.5 shrink-0 items-center rounded-md px-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      />
+                    }
+                  >
+                    {gt`Unavailable`}
+                  </TooltipTrigger>
+                  <TooltipPopup anchor={limitsRef} side="left" sideOffset={16}>
+                    <div className="flex flex-col gap-0.5 text-muted-foreground">
+                      <span className="text-foreground">{label}</span>
+                      {notice === null ? null : <span>{notice}</span>}
+                      <span>{gt`Open usage`}</span>
+                    </div>
+                  </TooltipPopup>
+                </Tooltip>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </ThreadDetailsSection>
+  );
+}
+
 /** Limits that need T3 to read the agent's sign-in, which the user has not allowed yet. */
 function UsageAccessRow({
   environmentId,
@@ -514,6 +619,7 @@ function LimitRow({
   now,
   accountLabel,
   showUsed,
+  compact = false,
 }: {
   readonly anchor: RefObject<HTMLDivElement | null>;
   readonly reading: ReturnType<typeof limitReading>;
@@ -521,6 +627,8 @@ function LimitRow({
   readonly now: number;
   readonly accountLabel: string | undefined;
   readonly showUsed: boolean;
+  /** Sized to sit beside other limits on one line. */
+  readonly compact?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -580,8 +688,13 @@ function LimitRow({
               ...(account ? [account] : []),
             ].join(". ")}
             className={cn(
-              "relative isolate flex min-h-8 min-w-[min(7rem,100%)] grow items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground/80 outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
-              wide ? "basis-full" : "basis-[45%]",
+              "relative isolate flex items-center justify-between gap-1 rounded-md py-1 text-foreground/80 outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
+              compact
+                ? "min-h-6.5 min-w-21 px-1.5 first:min-w-25"
+                : cn(
+                    "min-h-8 min-w-[min(7rem,100%)] grow px-2",
+                    wide ? "basis-full" : "basis-[45%]",
+                  ),
             )}
           />
         }

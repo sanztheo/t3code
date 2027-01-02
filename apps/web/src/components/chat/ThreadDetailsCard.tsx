@@ -55,6 +55,7 @@ export function ThreadDetailsCard({
   handle,
   contentKey,
   onContextMenu,
+  footer,
   children,
 }: {
   threadRef: ScopedThreadRef;
@@ -63,6 +64,8 @@ export function ThreadDetailsCard({
   /** Changes when the set of rendered items changes, so cached heights are measured again. */
   contentKey: string;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
+  /** Stays in view below the content, which scrolls above it. */
+  footer?: ReactNode;
   children: (density: "full" | "compact" | "essential") => ReactNode;
 }) {
   const gt = useGT();
@@ -103,6 +106,7 @@ export function ThreadDetailsCard({
     panels.setThreadPanelOpen(threadRef, "inline", true);
   }, [mode, popoverOpen, threadRef]);
   const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
+  const [footerElement, setFooterElement] = useState<HTMLDivElement | null>(null);
   const { environmentId, threadId } = threadRef;
   // Re-measures when the density or measurement key changes, so each density's
   // height is measured once it renders.
@@ -112,7 +116,10 @@ export function ThreadDetailsCard({
     if (!element || density === "essential") return;
     const measure = () => {
       const frame = element.closest<HTMLElement>("[data-thread-details-card]");
-      const next = element.offsetHeight + (frame ? frame.offsetHeight - frame.clientHeight : 0);
+      const next =
+        element.offsetHeight +
+        (footerElement?.scrollHeight ?? 0) +
+        (frame ? frame.offsetHeight - frame.clientHeight : 0);
       // PR and issue lists, servers, repositories, tasks, actions, decisions, lineage, side chats and automations scroll as they grow.
       // Counting them toward density would hide the section and workspace controls when the user asks to see more.
       const lists = element.querySelectorAll<HTMLElement>(
@@ -141,9 +148,15 @@ export function ThreadDetailsCard({
       }
     };
     measure();
-    return observeResize(element, measure);
+    const stopContent = observeResize(element, measure);
+    const stopFooter = footerElement ? observeResize(footerElement, measure) : undefined;
+    return () => {
+      stopContent();
+      stopFooter?.();
+    };
   }, [
     contentElement,
+    footerElement,
     density,
     measurementKey,
     cardWidth,
@@ -154,7 +167,8 @@ export function ThreadDetailsCard({
   const card = (
     <div
       className={cn(
-        "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
+        "dropdown-glass isolate contain-paint grid max-h-full overflow-hidden rounded-2xl",
+        footer ? "grid-rows-[minmax(6rem,1fr)_auto]" : "grid-rows-[minmax(0,1fr)]",
         mode === "popover" &&
           "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
@@ -165,6 +179,14 @@ export function ThreadDetailsCard({
       <ScrollArea scrollFade className="min-h-0">
         <div ref={setContentElement}>{children(density)}</div>
       </ScrollArea>
+      {footer ? (
+        <div
+          ref={setFooterElement}
+          className="min-h-0 overflow-y-auto border-t border-border/65 empty:hidden"
+        >
+          {footer}
+        </div>
+      ) : null}
     </div>
   );
   return (

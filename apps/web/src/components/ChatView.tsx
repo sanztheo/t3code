@@ -426,6 +426,8 @@ import {
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { CaptainThreadsPanel } from "./chat/CaptainThreadsPanel";
 import { ThreadDetailsCard } from "./chat/ThreadDetailsCard";
+import { ThreadDetailsMachineLoad } from "./chat/ThreadDetailsMachineLoad";
+import { ThreadDetailsAccounts } from "./chat/ThreadDetailsUsage";
 import { useCaptainActivityStore } from "../captainActivityStore";
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import {
@@ -5048,6 +5050,15 @@ export default function ChatView(props: ChatViewProps) {
                     anchor={threadPanelPopoverAnchorRef}
                     handle={threadPanelPopoverHandle}
                     contentKey="captain"
+                    footer={
+                      <>
+                        <ThreadDetailsMachineLoad environmentId={activeThreadRef.environmentId} />
+                        <ThreadDetailsAccounts
+                          accounts={providerInstanceEntries}
+                          sources={serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES}
+                        />
+                      </>
+                    }
                   >
                     {() => <CaptainThreadsPanel key={routeThreadKey} threadRef={activeThreadRef} />}
                   </ThreadDetailsCard>
