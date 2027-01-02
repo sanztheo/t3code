@@ -101,7 +101,7 @@ function taskFixture() {
   return { projection: { ...projection, runs: [run] }, run };
 }
 
-it("starts a subagent child with none of the parent's issue links, CI runs or actions", () => {
+it("starts a subagent child with none of the parent's issues, linked threads, CI runs or actions", () => {
   const parent: OrchestrationV2AppThread = {
     ...makeParentThread(),
     ciRuns: [],
@@ -146,6 +146,7 @@ it("starts a subagent child with none of the parent's issue links, CI runs or ac
   assert.deepStrictEqual(child.issues ?? [], []);
   assert.notProperty(child, "ciRuns");
   assert.notProperty(child, "actions");
+  assert.strictEqual(child.linkedThreads, undefined);
 });
 
 it("truncates long subagent titles at a grapheme boundary", () => {

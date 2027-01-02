@@ -54,6 +54,8 @@ interface PendingUserInputPanelProps {
   onDismiss: (requestId: RuntimeRequestId) => void;
   /** Absent where a side chat cannot be asked. */
   onExplain?: ((question: ExplainQuestionRequest) => void) | undefined;
+  /** False where a card around the question has a header of its own. */
+  showHeader?: boolean;
 }
 
 export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserInputPanel({
@@ -69,6 +71,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   onAdvance,
   onDismiss,
   onExplain,
+  showHeader = true,
 }: PendingUserInputPanelProps) {
   if (pendingUserInputs.length === 0) return null;
   const activePrompt = pendingUserInputs[0];
@@ -89,6 +92,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       onAdvance={onAdvance}
       onDismiss={onDismiss}
       onExplain={onExplain}
+      showHeader={showHeader}
     />
   );
 });
@@ -106,6 +110,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onAdvance,
   onDismiss,
   onExplain,
+  showHeader,
 }: {
   embedded: boolean;
   prompt: PendingUserInput;
@@ -120,6 +125,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onDismiss: (requestId: RuntimeRequestId) => void;
   /** Absent where a side chat cannot be asked. */
   onExplain?: ((question: ExplainQuestionRequest) => void) | undefined;
+  showHeader: boolean;
 }) {
   const gt = useGT();
   // Message-mode requests remain answerable after their provider turn ends.

@@ -45,6 +45,9 @@ import {
 import { SolvaUsageError, SolvaUsageReadInput, SolvaUsageReport } from "./solvaUsage.ts";
 import { ThreadDecisions, ThreadDecisionsError, ThreadDecisionsInput } from "./threadDecisions.ts";
 import {
+  CaptainLinkedThreadError,
+  CaptainLinkedThreadInput,
+  CaptainLinkedThreadResult,
   PeerLink,
   PeerLinkClientPairingInput,
   PeerLinkLinkPairingInput,

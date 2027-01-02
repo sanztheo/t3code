@@ -47,9 +47,7 @@ export function LabsSettingsPanel() {
         <DeleteOldToolCallsRow />
       </SettingsSection>
       <ExplainQuestionSettings />
-      <SettingsSection {...subsection("really-early")}>
-        <FoldBackgroundUpdatesRow />
-      </SettingsSection>
+      <HiddenSettingsSection />
     </SettingsPageContainer>
   );
 }

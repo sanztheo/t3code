@@ -119,6 +119,10 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         // Only the source's rows for what it runs are kept up to date.
         ciRuns: _ciRuns,
         actions: _actions,
+        // The threads a captain runs stay with it, and a fork starts by talking normally.
+        captain,
+        takenOver: _takenOver,
+        linkedThreads: _linkedThreads,
         ...inherited
       } = input.sourceProjection.thread;
       const contextThreadId = input.sideChat ? null : sideChatContextThreadId(sourceLineage);

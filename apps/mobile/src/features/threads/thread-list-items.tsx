@@ -2524,7 +2524,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           earlier: providerStack.slice(0, -1),
         }
       : null,
-    subagents: thread.runningSubagentCount ?? 0,
+    // A captain's own line counts its threads.
+    subagents: thread.captain ? 0 : (thread.runningSubagentCount ?? 0),
     tokenTotal: thread.tokenTotals
       ? formatTokens(thread.tokenTotals.selfTokens + thread.tokenTotals.delegatedTokens)
       : null,
