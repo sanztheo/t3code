@@ -4349,12 +4349,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             }
             case "provider-turn.updated": {
               // Token totals read and write outside the queue, so queued writes land first.
-              if (writes.length > 0) yield* sql.batch(writes.splice(0));
-              const spentBefore = (yield* sql<{
-                readonly thread_id: string;
-                readonly usage_json: string | null;
-                readonly model: string | null;
-              }>`
+              // A buffered update changes neither the turn's spend nor its model.
+              if (!buffered && writes.length > 0) yield* sql.batch(writes.splice(0));
+              const spentBefore = buffered
+                ? undefined
+                : (yield* sql<{
+                    readonly thread_id: string;
+                    readonly usage_json: string | null;
+                    readonly model: string | null;
+                  }>`
                 SELECT
                   thread_id,
                   json_extract(payload_json, '$.turnTokenUsage') AS usage_json,
@@ -16702,17 +16705,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               return event.payload;
           return value;
         }).pipe(NodeSqliteClient.readOnly, ProgressBuffer.capture(sql, input.threadId)),
-      getTurnItemById: (itemId) =>
-        Effect.flatMap(ProgressBuffer.view, (buffered) => {
-          const isItem = ({ event }: OrchestrationV2StoredEvent) =>
-            event.type === "turn-item.updated" && event.payload.id === itemId;
-          const threadId = buffered?.find(isItem)?.event.threadId;
-          if (threadId === undefined) return getTurnItemById(itemId);
-          return withPending(threadId, getTurnItemById(itemId), (value, pending) => {
-            const event = pending.find(isItem)?.event;
-            return event?.type === "turn-item.updated" ? event.payload : value;
-          });
-        }).pipe(NodeSqliteClient.readOnly, ProgressBuffer.capture(sql)),
+      // Read at start only, before any item can wait in the progress buffer.
+      getTurnItemById: independent(getTurnItemById),
       getMessagesById: (id, ids) =>
         withPending(id, getMessagesById(id, ids), (messages, pending) => {
           for (const { event } of pending)
